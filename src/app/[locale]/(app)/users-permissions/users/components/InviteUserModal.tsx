@@ -3,107 +3,93 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import SelectWrapper from "@/src/components/SelectWrapper";
+import ApiFailureNotice from "@/src/components/ApiFailureNotice";
 import ModalWrapper from "@/src/components/ModalWrapper";
 import CloseButton from "@/src/components/CloseButton";
-import FormField from "@/src/components/FormField";
 import ModalFooter from "@/src/components/ModalFooter";
+import type { ApiFailure } from "@/src/lib/apiFailure";
+import { useUserFormOptions } from "../hooks/useUsersPage";
+import type { UserFormField, UserFormProblems, UserFormValues } from "../types";
+import { checkUserForm, emptyUserForm, PROJECT_FIELDS } from "../utils";
+import UserFormFields from "./UserFormFields";
 
 type Props = {
-  projectOptions: { value: string; label: string }[];
+  apiBaseUrl: string | null;
+  portalBaseUrl: string | null;
+  projects: { options: { id: number; name: string | null }[] | null; failure: ApiFailure | null };
+  /** The project chosen at first: the sign-in project for a user who can't pick one. */
+  defaultProjectId: string;
+  /** Resolves true once the user is saved. */
+  onSave: (values: UserFormValues) => Promise<boolean>;
+  saving: boolean;
+  failure: ApiFailure | null;
   onClose: () => void;
 };
 
-export default function InviteUserModal({ projectOptions, onClose }: Props) {
+export default function InviteUserModal({ apiBaseUrl, portalBaseUrl, projects, defaultProjectId, onSave, saving, failure, onClose }: Props) {
   const t = useTranslations("UsersPermissions.inviteModal");
+  const tf = useTranslations("UsersPermissions.userForm");
+  const [values, setValues] = useState<UserFormValues>(() => emptyUserForm(defaultProjectId));
+  const [problems, setProblems] = useState<UserFormProblems>({});
+  const projectId = values.projectId ? Number(values.projectId) : null;
+  const { roles, lookups } = useUserFormOptions({ apiBaseUrl, portalBaseUrl }, projectId);
 
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    role: "fm-manager",
-    projectAccess: "All Projects",
-  });
-
-  function update(field: string, value: string) {
-    setForm((prev) => ({ ...prev, [field]: value }));
+  function change(field: UserFormField, value: string) {
+    setValues((previous) => {
+      const next = { ...previous, [field]: value };
+      // A role, department and position belong to one project.
+      if (field === "projectId") for (const owned of PROJECT_FIELDS) next[owned] = "";
+      return next;
+    });
+    setProblems((previous) => {
+      const next = { ...previous };
+      delete next[field];
+      return next;
+    });
   }
 
-  function handleSave() {
+  async function handleSave() {
+    const found = checkUserForm(values, "invite");
+    setProblems(found);
+    if (Object.keys(found).length > 0) return;
+    if (!(await onSave(values))) return;
     toast.success(t("invitationSent"));
     onClose();
   }
 
   return (
-    <ModalWrapper onClose={onClose} width="max-w-[480px]">
+    <ModalWrapper onClose={onClose} width="max-w-[520px]" labelledBy="invite-user-title">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
-        <h2 className="text-[15px] font-bold text-gray-900">{t("title")}</h2>
-        <CloseButton onClick={onClose} />
+        <h2 id="invite-user-title" className="text-[15px] font-bold text-gray-900">{t("title")}</h2>
+        <CloseButton onClick={onClose} label={t("cancel")} />
       </div>
 
       {/* Body */}
-      <div className="flex flex-col gap-4 px-6 py-5">
-        {/* Full Name + Email */}
-        <div className="grid grid-cols-2 gap-3">
-          <FormField label={t("fullName")} required>
-            <input
-              type="text"
-              value={form.name}
-              onChange={(e) => update("name", e.target.value)}
-              placeholder={t("fullNamePlaceholder")}
-              className="h-9 w-full rounded-lg border border-gray-200 px-3 text-[11px] text-gray-700 outline-none placeholder:text-gray-400 focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
-            />
-          </FormField>
-          <FormField label={t("email")} required>
-            <input
-              type="email"
-              value={form.email}
-              onChange={(e) => update("email", e.target.value)}
-              placeholder={t("emailPlaceholder")}
-              className="h-9 w-full rounded-lg border border-gray-200 px-3 text-[11px] text-gray-700 outline-none placeholder:text-gray-400 focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
-            />
-          </FormField>
-        </div>
-
-        {/* Role */}
-        <FormField label={t("role")} required>
-          <SelectWrapper>
-            <select
-              value={form.role}
-              onChange={(e) => update("role", e.target.value)}
-              className="h-9 w-full appearance-none rounded-lg border border-gray-200 ps-3 pe-10 text-[11px] text-gray-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
-            >
-              <option value="super-admin">{t("roles.super-admin")}</option>
-              <option value="fm-manager">{t("roles.fm-manager")}</option>
-              <option value="cms-editor">{t("roles.cms-editor")}</option>
-              <option value="operations-staff">{t("roles.operations-staff")}</option>
-              <option value="finance-manager">{t("roles.finance-manager")}</option>
-            </select>
-          </SelectWrapper>
-        </FormField>
-
-        {/* Project Access */}
-        <FormField label={t("projectAccess")} required>
-          <SelectWrapper>
-            <select
-              value={form.projectAccess}
-              onChange={(e) => update("projectAccess", e.target.value)}
-              className="h-9 w-full appearance-none rounded-lg border border-gray-200 ps-3 pe-10 text-[11px] text-gray-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
-            >
-              <option value="All Projects">{t("allProjects")}</option>
-              {projectOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-          </SelectWrapper>
-        </FormField>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 py-5">
+        <UserFormFields
+          mode="invite"
+          values={values}
+          onChange={change}
+          problems={problems}
+          disabled={saving}
+          projects={projects}
+          roles={roles.data}
+          lookups={lookups.data}
+        />
+        <p className="text-[10px] text-gray-500">{tf("passwordMailed")}</p>
+        {projects.failure && <ApiFailureNotice failure={projects.failure} />}
+        {roles.failure && <ApiFailureNotice failure={roles.failure} onRetry={roles.reload} />}
+        {lookups.failure && <ApiFailureNotice failure={lookups.failure} onRetry={lookups.reload} />}
+        {failure && <ApiFailureNotice failure={failure} />}
       </div>
 
       <ModalFooter
         onCancel={onClose}
-        onConfirm={handleSave}
+        onConfirm={() => void handleSave()}
         cancelLabel={t("cancel")}
-        confirmLabel={t("sendInvitation")}
+        confirmLabel={saving ? tf("saving") : t("sendInvitation")}
+        confirmDisabled={saving}
       />
     </ModalWrapper>
   );

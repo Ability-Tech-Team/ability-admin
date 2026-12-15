@@ -10,16 +10,19 @@ import { emptyNewsForm, newsToForm, validateNewsForm } from "../utils";
 type Options = {
   /** The article being edited, or null for a new one. */
   article: NewsArticle | null;
+  /** The only project a user who can't pick one saves to; null for the Super Admin. */
+  ownProjectId: string | null;
   pending: boolean;
   /** Saves the checked values; resolves true once saved. */
   save: (values: NewsFormValues) => Promise<boolean>;
 };
 
 /** The article form's state: the fields, the picked and removed files, their checks, and the save. */
-export function useNewsForm({ article, pending, save }: Options) {
+export function useNewsForm({ article, ownProjectId, pending, save }: Options) {
   const t = useTranslations("EventsContent.newsShops.form");
-  const [form, setForm] = useState<NewsFormValues>(() => (article ? newsToForm(article) : emptyNewsForm()));
+  const [typed, setForm] = useState<NewsFormValues>(() => (article ? newsToForm(article) : emptyNewsForm()));
   const [errors, setErrors] = useState<NewsFormErrors>({});
+  const form = typed.project ? typed : { ...typed, project: ownProjectId ?? "" };
 
   function update<K extends keyof NewsFormValues>(field: K, value: NewsFormValues[K]) {
     setForm((previous) => ({ ...previous, [field]: value }));

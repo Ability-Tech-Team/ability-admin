@@ -64,8 +64,8 @@ export type SessionDetails = {
    */
   apiUrl: string | null;
   /**
-   * The project the user signed in to, which the forms save to when the user can't pick one
-   * (if the project list is refused). Display data: the API checks every project sent.
+   * The project the user signed in to. Anyone but the Super Admin works in this one only, so
+   * forms save to it. Display data: the API checks every project sent.
    */
   project: { id: number; name: string | null } | null;
 };

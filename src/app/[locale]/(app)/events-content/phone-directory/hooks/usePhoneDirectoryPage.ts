@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useScopeProjectId } from "@/src/components/ProjectScope";
 import { useApiMutation } from "@/src/hooks/useApiMutation";
 import { useApiQuery } from "@/src/hooks/useApiQuery";
+import { useProjectOptions } from "@/src/hooks/useProjectOptions";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
 import {
   createPhoneContact,
@@ -12,7 +14,6 @@ import {
   type PhoneContact,
   type PhoneDirectoryFilter,
 } from "@/src/services/phoneDirectory";
-import { fetchProjectOptions } from "@/src/services/projects";
 import { pageAfterDelete, useContentDelete } from "../../hooks/useContentDelete";
 import type { PhoneContactFormValues, PhoneContactModalState } from "../types";
 import { buildContactChanges, buildContactInput } from "../utils";
@@ -29,12 +30,14 @@ type Options = {
  * projects to pick from, the add and edit forms, and deleting. Every save reloads the list.
  */
 export function usePhoneDirectoryPage({ apiBaseUrl, portalBaseUrl }: Options) {
+  const projectId = useScopeProjectId();
   const [search, setSearchValue] = useState("");
   const [page, setPage] = useState(1);
   const debouncedSearch = useDebouncedValue(search);
 
   const filter: PhoneDirectoryFilter = {
     search: debouncedSearch,
+    projectId,
     page,
     limit: PHONE_DIRECTORY_PAGE_SIZE,
   };
@@ -56,14 +59,8 @@ export function usePhoneDirectoryPage({ apiBaseUrl, portalBaseUrl }: Options) {
   const save = useApiMutation({ apiBaseUrl, portalBaseUrl });
   const { reset: resetSave, run: runSave } = save;
 
-  // The projects this employee can work in (GET /projects/accessible), once a form opens.
-  const projects = useApiQuery({
-    apiBaseUrl,
-    portalBaseUrl,
-    key: "active-projects",
-    enabled: modal !== null,
-    load: ({ apiBaseUrl: base, locale }) => fetchProjectOptions(base, { activeOnly: true }, locale),
-  });
+  // The active projects to pick from, once a form opens.
+  const projects = useProjectOptions({ apiBaseUrl, portalBaseUrl, activeOnly: true, enabled: modal !== null });
 
   const openCreate = useCallback(() => {
     resetSave();
@@ -101,7 +98,7 @@ export function usePhoneDirectoryPage({ apiBaseUrl, portalBaseUrl }: Options) {
       const changes = buildContactChanges(contact, values);
       if (changes) {
         const saved = await runSave(async ({ apiBaseUrl: base, locale }) => {
-          await updatePhoneContact(base, contact.id, changes, locale);
+          await updatePhoneContact(base, contact.id, contact.projectId, changes, locale);
           return true;
         });
         if (!saved) return false;

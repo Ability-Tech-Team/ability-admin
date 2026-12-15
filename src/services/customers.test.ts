@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildQueryString } from "@/src/lib/apiClient";
 import {
   createCustomer,
+  customerProjectId,
   CustomersAnswerError,
   customersSheetRequest,
   customersQuery,
@@ -13,6 +14,7 @@ import {
   toImportJob,
   toQueuedImport,
   updateCustomer,
+  uploadCustomerAttachment,
   type CustomerFilters,
 } from "./customers";
 import {
@@ -203,13 +205,13 @@ describe("toCustomerDetail", () => {
 });
 
 describe("customersQuery", () => {
-  it("sends the search in the chosen field and leaves empty filters out", () => {
-    expect(buildQueryString(customersQuery({ ...filters, search: "  Ahmed " }))).toBe("?customer_name=Ahmed");
-    expect(buildQueryString(customersQuery({ ...filters, search: "0100", searchField: "mobile" }))).toBe("?mobile_number=0100");
-    expect(buildQueryString(customersQuery({ ...filters, search: "298", searchField: "idNumber" }))).toBe("?id_number=298");
-    expect(buildQueryString(customersQuery({ ...filters, search: "A-1", searchField: "unit" }))).toBe("?unit_number=A-1");
-    expect(buildQueryString(customersQuery({ ...filters, search: "C1", searchField: "code" }))).toBe("?customer_code=C1");
-    expect(buildQueryString(customersQuery(filters))).toBe("");
+  it("sends the search in the chosen field, every project (1) without one, and leaves empty filters out", () => {
+    expect(buildQueryString(customersQuery({ ...filters, search: "  Ahmed " }))).toBe("?customer_name=Ahmed&project_id=1");
+    expect(buildQueryString(customersQuery({ ...filters, search: "0100", searchField: "mobile" }))).toBe("?mobile_number=0100&project_id=1");
+    expect(buildQueryString(customersQuery({ ...filters, search: "298", searchField: "idNumber" }))).toBe("?id_number=298&project_id=1");
+    expect(buildQueryString(customersQuery({ ...filters, search: "A-1", searchField: "unit" }))).toBe("?unit_number=A-1&project_id=1");
+    expect(buildQueryString(customersQuery({ ...filters, search: "C1", searchField: "code" }))).toBe("?customer_code=C1&project_id=1");
+    expect(buildQueryString(customersQuery(filters))).toBe("?project_id=1");
   });
 
   it("filters by project and ownership", () => {
@@ -229,7 +231,7 @@ describe("customer requests", () => {
     const call = stubFetch({ total_count: 0, total_pages: 0, customers: [] });
     await fetchCustomers(BASE, { ...filters, search: "Ahmed" }, 3, "ar");
     const [url, init] = call();
-    expect(url).toBe(`${BASE}/customers?customer_name=Ahmed&page=3&limit=20`);
+    expect(url).toBe(`${BASE}/customers?customer_name=Ahmed&project_id=1&page=3&limit=20`);
     expect(init.method).toBe("GET");
   });
 
@@ -252,13 +254,20 @@ describe("customer requests", () => {
     expect(JSON.parse(String(init.body))).toEqual(body);
   });
 
-  it("updates with a PUT", async () => {
+  it("updates with a PUT, naming one of the customer's projects", async () => {
     const call = stubFetch({ message: "CUSTOMER_UPDATED_SUCCESSFULLY" });
-    await updateCustomer(BASE, 17, { is_active: 0 }, "en");
+    await updateCustomer(BASE, 17, 4, { is_active: 0 }, "en");
     const [url, init] = call();
     expect(url).toBe(`${BASE}/customers/17`);
     expect(init.method).toBe("PUT");
-    expect(JSON.parse(String(init.body))).toEqual({ is_active: 0 });
+    expect(JSON.parse(String(init.body))).toEqual({ is_active: 0, project_id: 4 });
+  });
+
+  it("takes the list's project for an edit, or else the customer's first", async () => {
+    const call = stubFetch({ ...customer(), projects: [{ id: 5, name: "Marina Heights" }, { id: 6, name: null }] });
+    await expect(customerProjectId(BASE, 17, 4, "en")).resolves.toBe(4);
+    await expect(customerProjectId(BASE, 17, null, "en")).resolves.toBe(5);
+    expect(call()[0]).toBe(`${BASE}/customers/17?project_id=1`);
   });
 
   it("deletes from one project, sent in the body", async () => {
@@ -291,6 +300,47 @@ describe("customer requests", () => {
     const form = init.body as FormData;
     expect(form.get("project_id")).toBe("4");
     expect((form.get("file") as File).name).toBe("customers.xlsx");
+  });
+
+  it("uploads a customer's file as customer media in one of their projects", async () => {
+    const call = stubFetch({
+      id: "88",
+      unit_number: null,
+      unit_id: null,
+      project_id: 4,
+      media_type_id: 2,
+      rental_company_id: null,
+      file_name: "id.pdf",
+      file_path: "https://media.example/signed/id.pdf",
+      description: "",
+      show_in_mobile: 0,
+      created_at: "2026-12-06T10:20:00.000Z",
+      updated_at: null,
+    });
+    const file = new File(["x"], "id.pdf", { type: "application/pdf" });
+    await expect(
+      uploadCustomerAttachment(BASE, { customerId: 17, projectId: 4, customerName: "Mona", idNumber: "29901011234567", file }, "en"),
+    ).resolves.toBe("88");
+    const [url, init] = call();
+    expect(url).toBe(`${BASE}/projects/units/media`);
+    expect(init.method).toBe("POST");
+    const form = init.body as FormData;
+    expect(Object.fromEntries([...form.entries()].filter(([, value]) => typeof value === "string"))).toEqual({
+      project_id: "4",
+      customer_id: "17",
+      media_type_id: "2",
+      customer_name: "Mona",
+      id_number: "29901011234567",
+    });
+    expect((form.get("file") as File).name).toBe("id.pdf");
+  });
+
+  it("rejects an upload answer without the file's id", async () => {
+    stubFetch({ media: [] });
+    const file = new File(["x"], "id.pdf");
+    await expect(
+      uploadCustomerAttachment(BASE, { customerId: 17, projectId: 4, customerName: "Mona", idNumber: "1", file }, "en"),
+    ).rejects.toThrow(CustomersAnswerError);
   });
 });
 

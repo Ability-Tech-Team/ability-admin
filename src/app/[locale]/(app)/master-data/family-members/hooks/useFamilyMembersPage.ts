@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useScopeProjectId } from "@/src/components/ProjectScope";
 import { useApiDownload } from "@/src/hooks/useApiDownload";
 import { useApiMutation } from "@/src/hooks/useApiMutation";
 import { useApiQuery } from "@/src/hooks/useApiQuery";
@@ -13,7 +14,7 @@ import {
   REQUEST_STATUS_IDS,
   revertFamilyMember,
 } from "@/src/services/familyMembers";
-import { useProjectOptions } from "../../customers/hooks/useCustomersPage";
+import { useCustomerProjects } from "../../customers/hooks/useCustomersPage";
 import { singleChoice } from "../../customers/utils";
 import type { FamilyMemberFilters, FamilyMemberSearchField, RequestStatus } from "../types";
 
@@ -23,6 +24,9 @@ type Options = {
   /** Ability Portal, for signing in again when the session has ended. */
   portalBaseUrl: string | null;
 };
+
+/** The request being answered, in its own project. */
+type Answered = { id: number; projectId: number };
 
 const isStatus = (value: string | null): value is RequestStatus =>
   value !== null && Object.hasOwn(REQUEST_STATUS_IDS, value);
@@ -35,6 +39,7 @@ const isStatus = (value: string | null): value is RequestStatus =>
 export function useFamilyMembersPage(options: Options) {
   const { apiBaseUrl } = options;
   const exporting = useApiDownload(options);
+  const scopeProjectId = useScopeProjectId();
   const [search, setSearchValue] = useState("");
   const [searchField, setSearchFieldValue] = useState<FamilyMemberSearchField>("unit");
   const [statusChoice, setStatusChoice] = useState<ReadonlySet<string>>(new Set());
@@ -48,7 +53,7 @@ export function useFamilyMembersPage(options: Options) {
     search: debouncedSearch,
     searchField,
     status: isStatus(status) ? status : null,
-    projectId: project === null ? null : Number(project),
+    projectId: scopeProjectId ?? (project === null ? null : Number(project)),
   };
   const filtersKey = JSON.stringify(filters);
 
@@ -59,7 +64,7 @@ export function useFamilyMembersPage(options: Options) {
     load: ({ apiBaseUrl, locale }) => fetchFamilyMembers(apiBaseUrl, filters, page, locale),
   });
 
-  const projects = useProjectOptions(options);
+  const projects = useCustomerProjects(options);
 
   // A new filter starts again from the first page.
   const setSearch = useCallback((value: string) => {
@@ -95,17 +100,18 @@ export function useFamilyMembersPage(options: Options) {
     [run, reload],
   );
 
+  // Each answer names the request's own project.
   const accept = useCallback(
-    (requestId: number) => answer(requestId, (base, locale) => acceptFamilyMember(base, requestId, locale)),
+    ({ id, projectId }: Answered) => answer(id, (base, locale) => acceptFamilyMember(base, id, projectId, locale)),
     [answer],
   );
   const reject = useCallback(
-    (requestId: number, reason: string) =>
-      answer(requestId, (base, locale) => rejectFamilyMember(base, requestId, reason, locale)),
+    ({ id, projectId }: Answered, reason: string) =>
+      answer(id, (base, locale) => rejectFamilyMember(base, id, projectId, reason, locale)),
     [answer],
   );
   const revert = useCallback(
-    (requestId: number) => answer(requestId, (base, locale) => revertFamilyMember(base, requestId, locale)),
+    ({ id, projectId }: Answered) => answer(id, (base, locale) => revertFamilyMember(base, id, projectId, locale)),
     [answer],
   );
 

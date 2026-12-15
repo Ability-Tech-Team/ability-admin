@@ -2,7 +2,7 @@ import type { DashboardMetrics } from "@/src/services/dashboard";
 
 /**
  * The side menu's badges, from the dashboard's all-time metrics
- * (`GET /admin/dashboard/metrics`, Super Admin only). Other roles get no badges.
+ * (`GET /admin/dashboard/metrics`).
  */
 export type SideMenuCountKey = "projects" | "units" | "customers" | "serviceRequests" | "complaints";
 

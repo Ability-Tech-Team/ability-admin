@@ -27,6 +27,7 @@ export default function PhoneDirectoryPageClient({ apiBaseUrl, portalBaseUrl, la
       value: String(project.id),
       label: project.name,
     })),
+    ownProjectId: page.projects.ownProject ? String(page.projects.ownProject.id) : null,
     projectsFailure: page.projects.failure,
     pending: page.savePending,
     failure: page.saveFailure,
@@ -60,7 +61,7 @@ export default function PhoneDirectoryPageClient({ apiBaseUrl, portalBaseUrl, la
           {...formProps}
           key={editing.id}
           contact={editing}
-          onDelete={() => deletion.ask({ id: editing.id, name: locale === "ar" ? editing.nameAr : editing.nameEn })}
+          onDelete={() => deletion.ask({ id: editing.id, projectId: editing.projectId, name: locale === "ar" ? editing.nameAr : editing.nameEn })}
           onSave={(values) => page.submitEdit(editing, values)}
         />
       )}

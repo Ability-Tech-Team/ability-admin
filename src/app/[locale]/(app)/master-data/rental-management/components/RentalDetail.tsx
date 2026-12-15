@@ -109,7 +109,7 @@ export default function RentalDetail({ detail, loading, failure, onRetry, busy, 
                       onClick={() =>
                         onAction({
                           mode,
-                          target: { id: data.id, tenantName: data.tenant.name, unitNumber: data.unitNumber },
+                          target: { id: data.id, projectId: data.projectId, tenantName: data.tenant.name, unitNumber: data.unitNumber },
                         })
                       }
                       className={`rounded-md px-3 py-1.5 text-[11px] font-medium transition-colors disabled:opacity-50 ${

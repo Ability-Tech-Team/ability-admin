@@ -144,7 +144,9 @@ export function buildEventInput(values: EventFormValues, published: boolean): Ev
 /**
  * What an edit changes, field by field, so untouched fields stay as they are. The description
  * and location are edited in the page's language; the other language follows only while both
- * were the same (as this screen creates them), so a text written elsewhere is kept. A cleared capacity can't be saved (see `buildUpdateEventForm`).
+ * were the same (as this screen creates them), so a text written elsewhere is kept. A cleared
+ * capacity can't be saved (see `buildUpdateEventForm`). The event stays in its project (the edit
+ * form doesn't let the project change).
  */
 export function eventChanges(
   event: CommunityEvent,
@@ -170,9 +172,6 @@ export function eventChanges(
     const same = (event.enLocation ?? "") === (event.arLocation ?? "");
     if (isArabic(locale) || same) changes.arLocation = values.location;
     if (!isArabic(locale) || same) changes.enLocation = values.location;
-  }
-  if (values.project !== before.project) {
-    changes.projectId = values.project ? Number(values.project) : ALL_PROJECTS_ID;
   }
   if (values.ticketingUrl.trim() !== before.ticketingUrl) changes.ticketingUrl = values.ticketingUrl;
   if (values.image) changes.image = values.image;

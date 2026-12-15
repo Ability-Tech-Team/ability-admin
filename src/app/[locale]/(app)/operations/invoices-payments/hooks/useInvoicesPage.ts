@@ -1,21 +1,24 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { useScopeProjectId } from "@/src/components/ProjectScope";
 import { saveFile } from "@/src/hooks/useApiDownload";
 import { useApiQuery } from "@/src/hooks/useApiQuery";
+import { useProjectOptions } from "@/src/hooks/useProjectOptions";
 import { useApiMutation } from "@/src/hooks/useApiMutation";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
 import { useDropdowns } from "@/src/hooks/useDropdowns";
 import {
   downloadInvoicesSheet,
+  fetchInvoice,
   fetchInvoiceStats,
   fetchInvoices,
   payInvoice,
   type Invoice,
+  type InvoiceDetail,
   type InvoiceFilters,
   type PaymentMethodKey,
 } from "@/src/services/invoices";
-import { fetchProjectOptions } from "@/src/services/projects";
 
 type Options = {
   /** Where the browser calls the API, or null when the sign-in names none this app trusts. */
@@ -33,10 +36,12 @@ export const INVOICES_PAGE_SIZE = 10;
  * (its form is `useGenerateInvoice`), and the Excel export.
  */
 export function useInvoicesPage({ apiBaseUrl, portalBaseUrl }: Options) {
+  const scopeProjectId = useScopeProjectId();
   const [search, setSearchText] = useState("");
   const [isExact, setIsExactValue] = useState(false);
   const [statusId, setStatusIdValue] = useState<number | null>(null);
-  const [projectId, setProjectIdValue] = useState<number | null>(null);
+  const [projectChoice, setProjectIdValue] = useState<number | null>(null);
+  const projectId = scopeProjectId ?? projectChoice;
   const [invoiceTypeId, setInvoiceTypeIdValue] = useState<number | null>(null);
   const [page, setPage] = useState(1);
 
@@ -62,13 +67,8 @@ export function useInvoicesPage({ apiBaseUrl, portalBaseUrl }: Options) {
     load: ({ apiBaseUrl: base, locale }) => fetchInvoiceStats(base, filters, locale),
   });
 
-  // The employee's projects; the project filter stays hidden while there are none.
-  const projects = useApiQuery({
-    apiBaseUrl,
-    portalBaseUrl,
-    key: "projects",
-    load: ({ apiBaseUrl: base, locale }) => fetchProjectOptions(base, { activeOnly: false }, locale),
-  });
+  // The projects to filter by; the filter stays hidden while there are none.
+  const projects = useProjectOptions({ apiBaseUrl, portalBaseUrl, activeOnly: false });
 
   // The chosen project's invoice types, for the type filter (shown once a project is chosen).
   const projectDropdowns = useDropdowns({ apiBaseUrl, portalBaseUrl, projectId, enabled: projectId !== null });
@@ -139,6 +139,32 @@ export function useInvoicesPage({ apiBaseUrl, portalBaseUrl }: Options) {
     [payingInvoice, runPayment, reloadList, reloadStats],
   );
 
+  // View: the opened row, and the full invoice behind it
+
+  const [viewing, setViewing] = useState<Invoice | null>(null);
+  const viewed = useApiQuery({
+    apiBaseUrl,
+    portalBaseUrl,
+    key: `invoice|${viewing?.id ?? ""}`,
+    enabled: viewing !== null,
+    load: ({ apiBaseUrl: base, locale }) => fetchInvoice(base, viewing?.id ?? "", locale),
+  });
+  const closeView = useCallback(() => setViewing(null), []);
+
+  // Download: loads the full invoice, then prints it (InvoicePrint)
+
+  const printLoad = useApiMutation({ apiBaseUrl, portalBaseUrl });
+  const { run: runPrintLoad } = printLoad;
+  const [printing, setPrinting] = useState<InvoiceDetail | null>(null);
+  const printInvoice = useCallback(
+    async (invoice: Invoice) => {
+      const full = await runPrintLoad(({ apiBaseUrl: base, locale }) => fetchInvoice(base, invoice.id, locale));
+      if (full) setPrinting(full);
+    },
+    [runPrintLoad],
+  );
+  const printDone = useCallback(() => setPrinting(null), []);
+
   // Generate Invoice
 
   const [generating, setGenerating] = useState(false);
@@ -189,6 +215,23 @@ export function useInvoicesPage({ apiBaseUrl, portalBaseUrl }: Options) {
       projectId !== null && !projectDropdowns.loading ? (projectDropdowns.data?.invoiceTypes ?? null) : null,
     invoiceTypesFailure: projectId !== null ? projectDropdowns.failure : null,
     reloadInvoiceTypes: projectDropdowns.reload,
+    view: {
+      invoice: viewing,
+      open: setViewing,
+      close: closeView,
+      // The query keeps its last answer while another invoice loads: only show the opened one.
+      detail: viewed.data?.id === viewing?.id ? viewed.data : null,
+      loading: viewed.loading,
+      failure: viewed.failure,
+      reload: viewed.reload,
+    },
+    print: {
+      start: printInvoice,
+      pending: printLoad.pending,
+      failure: printLoad.failure,
+      invoice: printing,
+      done: printDone,
+    },
     generate: {
       isOpen: generating,
       open: openGenerate,

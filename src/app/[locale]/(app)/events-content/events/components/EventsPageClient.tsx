@@ -88,6 +88,7 @@ export default function EventsPageClient({ apiBaseUrl, portalBaseUrl, labels }: 
         <CreateEventModal
           event={null}
           projectOptions={projectOptions}
+          ownProjectId={page.projects.ownProject ? String(page.projects.ownProject.id) : null}
           pending={page.savePending}
           failure={page.saveFailure}
           onClose={page.closeModal}
@@ -103,13 +104,14 @@ export default function EventsPageClient({ apiBaseUrl, portalBaseUrl, labels }: 
           key={editing.id}
           event={editing}
           projectOptions={projectOptions}
+          ownProjectId={page.projects.ownProject ? String(page.projects.ownProject.id) : null}
           pending={page.savePending}
           failure={page.saveFailure}
           onClose={() => {
             // The delete confirmation over the form closes first.
             if (!deletion.target) page.closeModal();
           }}
-          onDelete={() => deletion.ask({ id: editing.id, name: locale === "ar" ? editing.arTitle : editing.enTitle })}
+          onDelete={() => deletion.ask({ id: editing.id, projectId: editing.projectId, name: locale === "ar" ? editing.arTitle : editing.enTitle })}
           onSubmit={async (values, published) => {
             if (await page.submitEdit(editing, values, published, locale)) {
               toast.success(published ? t("createModal.eventPublished") : t("createModal.savedAsDraft"));

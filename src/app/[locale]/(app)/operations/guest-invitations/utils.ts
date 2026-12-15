@@ -29,12 +29,12 @@ export function apiStatusOf(value: string | null): GuestInvitationStatus | null 
  * The customers search that finds a resident: digits (and `+`) look in the mobile number,
  * anything else in the name.
  */
-export function residentSearchFilters(text: string): CustomerFilters {
+export function residentSearchFilters(text: string, projectId: number | null): CustomerFilters {
   const search = text.trim();
   return {
     search,
     searchField: /^\+?[\d\s]+$/.test(search) ? "mobile" : "name",
-    projectId: null,
+    projectId,
     ownershipId: null,
   };
 }

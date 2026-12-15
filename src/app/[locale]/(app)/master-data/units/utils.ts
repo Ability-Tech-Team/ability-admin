@@ -28,29 +28,19 @@ export function activeFromStatusFilter(selected: ReadonlySet<string>): boolean |
   return active === inactive ? undefined : active;
 }
 
-type ProjectsQuery = { data: ProjectOption[] | null; failure: ApiFailure | null };
+type ProjectsQuery = { data: ProjectOption[] | null; ownProject: ProjectOption | null; failure: ApiFailure | null };
 
 /**
- * Where Add Unit may save: one of the employee's active projects (`fetchProjectOptions`),
- * starting on the list's project filter. If the project list is refused (403, an API without
- * `/projects/accessible`), the unit saves to the sign-in project, shown but not changeable.
+ * Where Add Unit may save: one of the active projects, starting on the list's project filter, for
+ * the Super Admin; anyone else saves to the project they signed in to, shown but not changeable.
  */
 export function addUnitProjectChoice(
   projects: ProjectsQuery,
-  sessionProject: { id: number; name: string | null } | null,
   filterProjectId: number | undefined,
 ): { projects: AddUnitProjects; initialProjectId: string } {
-  if (projects.failure?.reason === "forbidden") {
-    return sessionProject
-      ? {
-          projects: {
-            options: [{ id: sessionProject.id, name: sessionProject.name ?? `#${sessionProject.id}` }],
-            locked: true,
-            unavailable: false,
-          },
-          initialProjectId: String(sessionProject.id),
-        }
-      : { projects: { options: null, locked: true, unavailable: true }, initialProjectId: "" };
+  if (projects.ownProject) {
+    const { id, name } = projects.ownProject;
+    return { projects: { options: [{ id, name }], locked: true, unavailable: false }, initialProjectId: String(id) };
   }
   if (projects.failure) {
     return { projects: { options: null, locked: false, unavailable: true }, initialProjectId: "" };

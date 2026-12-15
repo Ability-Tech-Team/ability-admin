@@ -102,10 +102,10 @@ describe("toEventsPage", () => {
 });
 
 describe("eventsQuery", () => {
-  it("sends only the filters that are set", () => {
+  it("sends only the filters that are set, and every project (1) without one", () => {
     expect(eventsQuery({ search: "  bbq ", page: 2, limit: 20 })).toEqual({
       search: "bbq",
-      project_id: undefined,
+      project_id: 1,
       is_published: undefined,
       from_date: undefined,
       to_date: undefined,
@@ -182,25 +182,27 @@ describe("buildCreateEventForm", () => {
 });
 
 describe("buildUpdateEventForm", () => {
-  it("sends only what changed", () => {
-    const form = buildUpdateEventForm({ enTitle: " New ", published: true });
+  it("sends the event's own project and only what changed", () => {
+    const form = buildUpdateEventForm(4, { enTitle: " New ", published: true });
     expect([...form.entries()]).toEqual([
+      ["project_id", "4"],
       ["en_title", "New"],
       ["is_published", "1"],
     ]);
   });
 
   it("sends cleared text empty, and leaves a null capacity as it was", () => {
-    const form = buildUpdateEventForm({ enDescription: "", arLocation: " ", capacity: null });
+    const form = buildUpdateEventForm(4, { enDescription: "", arLocation: " ", capacity: null });
     expect([...form.entries()]).toEqual([
+      ["project_id", "4"],
       ["en_description", ""],
       ["ar_location", ""],
     ]);
   });
 
-  it("sends the project, date, time, capacity and a new image", () => {
+  it("sends the date, time, capacity and a new image; All Projects content names project 1", () => {
     const image = new File(["x"], "e.webp", { type: "image/webp" });
-    const form = buildUpdateEventForm({ projectId: 1, date: "2026-12-08", time: "09:30", capacity: 30, image });
+    const form = buildUpdateEventForm(1, { date: "2026-12-08", time: "09:30", capacity: 30, image });
     expect(form.get("project_id")).toBe("1");
     expect(form.get("event_date")).toBe("2026-12-08");
     expect(form.get("event_time")).toBe("09:30");
@@ -210,19 +212,21 @@ describe("buildUpdateEventForm", () => {
 });
 
 describe("setEventPublished and deleteEvent", () => {
-  it("PUTs is_published to /content/events/:id and DELETEs it", async () => {
+  it("PUTs is_published to /content/events/:id and DELETEs it, naming the event's project", async () => {
     const fetchImpl = vi.fn(async () => envelope({ message: "Done" }));
     vi.stubGlobal("fetch", fetchImpl);
     try {
-      await setEventPublished("https://api.test/admin", 7, true, "ar");
-      await deleteEvent("https://api.test/admin", 7, "ar");
+      await setEventPublished("https://api.test/admin", 7, 4, true, "ar");
+      await deleteEvent("https://api.test/admin", 7, 4, "ar");
       const [putUrl, putInit] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
       expect(putUrl).toBe("https://api.test/admin/content/events/7");
       expect(putInit.method).toBe("PUT");
       expect((putInit.body as FormData).get("is_published")).toBe("1");
+      expect((putInit.body as FormData).get("project_id")).toBe("4");
       const [deleteUrl, deleteInit] = fetchImpl.mock.calls[1] as unknown as [string, RequestInit];
       expect(deleteUrl).toBe("https://api.test/admin/content/events/7");
       expect(deleteInit.method).toBe("DELETE");
+      expect(deleteInit.body).toBe(JSON.stringify({ project_id: 4 }));
     } finally {
       vi.unstubAllGlobals();
     }

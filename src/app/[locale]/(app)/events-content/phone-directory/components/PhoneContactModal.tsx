@@ -18,6 +18,8 @@ type Props = {
   /** The contact being edited, or null for a new one. */
   contact: PhoneContact | null;
   projectOptions: ProjectChoice[];
+  /** The only project a user who can't pick one saves to; null for the Super Admin. */
+  ownProjectId: string | null;
   projectsFailure: ApiFailure | null;
   pending: boolean;
   failure: ApiFailure | null;
@@ -32,12 +34,13 @@ const TITLE_ID = "phone-contact-title";
 const inputClass =
   "h-9 w-full rounded-lg border border-gray-200 px-3 text-[11px] text-gray-700 outline-none placeholder:text-gray-400 focus:border-blue-400 focus:ring-1 focus:ring-blue-400";
 const selectClass =
-  "h-9 w-full appearance-none rounded-lg border border-gray-200 ps-3 pe-10 text-[11px] text-gray-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400";
+  "h-9 w-full appearance-none rounded-lg border border-gray-200 ps-3 pe-10 text-[11px] text-gray-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Adding or editing a phone directory contact; styled as the guideline form. */
 export default function PhoneContactModal({
   contact,
   projectOptions,
+  ownProjectId,
   projectsFailure,
   pending,
   failure,
@@ -46,11 +49,13 @@ export default function PhoneContactModal({
   onSave,
 }: Props) {
   const t = useTranslations("EventsContent.phoneDir.form");
-  const [form, setForm] = useState<PhoneContactFormValues>(() =>
+  const notAvailable = useTranslations("UnitsScreen")("notAvailableYet");
+  const [typed, setForm] = useState<PhoneContactFormValues>(() =>
     contact ? contactToForm(contact) : emptyContactForm(),
   );
   const [errors, setErrors] = useState<PhoneContactFormErrors>({});
-  const choices = contactProjectChoices(projectOptions, t("allProjects"), contact);
+  const form = typed.project ? typed : { ...typed, project: ownProjectId ?? "" };
+  const choices = contactProjectChoices(projectOptions, ownProjectId ? null : t("allProjects"), contact);
 
   function update<K extends keyof PhoneContactFormValues>(field: K, value: PhoneContactFormValues[K]) {
     setForm((previous) => ({ ...previous, [field]: value }));
@@ -119,9 +124,12 @@ export default function PhoneContactModal({
             <div>
               <FormField label={t("project")} required>
                 <SelectWrapper>
+                  {/* Saved content stays in its project: the API has no move. */}
                   <select
                     value={form.project}
                     onChange={(e) => update("project", e.target.value)}
+                    disabled={contact !== null}
+                    title={contact !== null ? notAvailable : undefined}
                     aria-invalid={Boolean(errors.project)}
                     className={selectClass}
                   >

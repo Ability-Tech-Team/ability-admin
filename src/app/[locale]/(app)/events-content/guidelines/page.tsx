@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import ProductAccessNotice from "@/src/components/ProductAccessNotice";
+import { ProjectScopedContent } from "@/src/components/ProjectScope";
 import { requireProductAccess } from "@/src/lib/access";
 import { readBrowserApiConfig } from "@/src/lib/apiConfig";
 import GuidelinesPageClient from "./components/GuidelinesPageClient";
@@ -25,24 +26,26 @@ export default async function GuidelinesPage({ params }: Props) {
   const g = await getTranslations("EventsContent.guidelines");
 
   return (
-    <GuidelinesPageClient
-      apiBaseUrl={apiBaseUrl}
-      portalBaseUrl={portalBaseUrl}
-      labels={{
-        searchPlaceholder: t("searchPlaceholder"),
-        exactSearch: t("exactSearch"),
-        status: t("status"),
-        addLabel: g("newGuideline"),
-      }}
-      statsLabels={{
-        published: g("stats.published"),
-        publishedSub: g("stats.publishedSub"),
-        draft: g("stats.draft"),
-        draftSub: g("stats.draftSub"),
-        sections: g("stats.sections"),
-        sectionsSub: g("stats.sectionsSub"),
-      }}
-      projectsLabel={t("filters.projects")}
-    />
+    <ProjectScopedContent>
+      <GuidelinesPageClient
+        apiBaseUrl={apiBaseUrl}
+        portalBaseUrl={portalBaseUrl}
+        labels={{
+          searchPlaceholder: t("searchPlaceholder"),
+          exactSearch: t("exactSearch"),
+          status: t("status"),
+          addLabel: g("newGuideline"),
+        }}
+        statsLabels={{
+          published: g("stats.published"),
+          publishedSub: g("stats.publishedSub"),
+          draft: g("stats.draft"),
+          draftSub: g("stats.draftSub"),
+          sections: g("stats.sections"),
+          sectionsSub: g("stats.sectionsSub"),
+        }}
+        projectsLabel={t("filters.projects")}
+      />
+    </ProjectScopedContent>
   );
 }

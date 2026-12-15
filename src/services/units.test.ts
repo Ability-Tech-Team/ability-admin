@@ -141,7 +141,7 @@ describe("unitsQuery", () => {
   it("asks for an exact match only with a unit number", () => {
     expect(unitsQuery({ ...filter, unitNumber: "A-301", exact: true }, 1, 20).is_exact).toBe(1);
     const empty = unitsQuery({ projectId: undefined, unitNumber: "  ", exact: true, active: undefined }, 1, 20);
-    expect(buildQueryString(empty)).toBe("?all_units=1&page=1&limit=20");
+    expect(buildQueryString(empty)).toBe("?all_units=1&project_id=1&page=1&limit=20");
   });
 
   it("filters by status as 1 or 0", () => {

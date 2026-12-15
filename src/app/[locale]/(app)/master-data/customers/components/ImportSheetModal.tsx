@@ -24,7 +24,10 @@ export default function ImportSheetModal({ kind, title, apiBaseUrl, portalBaseUr
   const t = useTranslations("CustomersScreen");
   const tm = useTranslations("MasterData");
   const sheet = useImportSheet({ apiBaseUrl, portalBaseUrl, kind });
-  const [projectId, setProjectId] = useState("");
+  const [chosenProjectId, setProjectId] = useState("");
+  // With one project to choose from, it is the one.
+  const onlyProject = projects.options?.length === 1 ? String(projects.options[0].id) : "";
+  const projectId = chosenProjectId || onlyProject;
   const [file, setFile] = useState<File | null>(null);
 
   useEffect(() => {

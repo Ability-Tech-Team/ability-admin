@@ -1,191 +1,147 @@
 "use client";
 
-import { useState } from "react";
 import { toast } from "sonner";
-import type { SlaRule } from "@/src/services/slaRules";
+import ApiFailureNotice from "@/src/components/ApiFailureNotice";
+import FormField from "@/src/components/FormField";
 import SelectWrapper from "@/src/components/SelectWrapper";
-import ModalWrapper from "@/src/components/ModalWrapper";
-import CloseButton from "@/src/components/CloseButton";
+import type { SystemConfig, SystemConfigProblem } from "@/src/services/systemConfigs";
+import { useSlaRulesPage } from "../hooks/useSlaRulesPage";
 
 type Props = {
-  data: SlaRule[];
+  apiBaseUrl: string | null;
+  portalBaseUrl: string | null;
   labels: {
-    addSlaRule: string;
-    service: string;
-    priority: string;
-    sla: string;
-    escalationTo: string;
-    actions: string;
-    edit: string;
-    hrs: string;
-    serviceName: string;
-    priorityLabel: string;
-    slaHours: string;
-    escalationLabel: string;
+    title: string;
+    subtitle: string;
     save: string;
-    cancel: string;
-    added: string;
-    updated: string;
+    saving: string;
+    saved: string;
+    loading: string;
+    empty: string;
+    chooseProject: string;
+    problems: Record<SystemConfigProblem, string>;
   };
 };
 
-const priorityStyles: Record<SlaRule["priority"], string> = {
-  critical: "border-red-200 bg-red-50 text-red-600",
-  high: "border-orange-200 bg-orange-50 text-orange-600",
-  medium: "border-yellow-200 bg-yellow-50 text-yellow-700",
-  low: "border-gray-200 bg-gray-50 text-gray-500",
-};
+const inputClass =
+  "h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-[12px] text-gray-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 disabled:bg-gray-50 disabled:text-gray-500 aria-[invalid=true]:border-red-400";
+const selectClass =
+  "h-9 w-full appearance-none rounded-lg border border-gray-200 bg-white ps-3 pe-10 text-[12px] text-gray-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 disabled:bg-gray-50 disabled:text-gray-500 aria-[invalid=true]:border-red-400";
 
-export default function SlaRulesPageClient({ data, labels }: Props) {
-  const [showAdd, setShowAdd] = useState(false);
-  const [editing, setEditing] = useState<SlaRule | null>(null);
+/** Keys a whole-number field never takes. */
+const NOT_DIGITS = new Set(["-", "+", "e", "E", ".", ","]);
+
+/** Settings → SLA Rules: the project's system settings, edited in one form like the CRM's. */
+export default function SlaRulesPageClient({ apiBaseUrl, portalBaseUrl, labels }: Props) {
+  const page = useSlaRulesPage({ apiBaseUrl, portalBaseUrl });
+  const { data, loading, failure, reload } = page.settings;
+  const saving = page.save.pending;
+
+  async function handleSave() {
+    if (await page.submit()) toast.success(labels.saved);
+  }
+
+  function field(config: SystemConfig) {
+    const value = page.valueOf(config);
+    const problem = page.problems[config.id];
+    const problemId = `setting-${config.id}-problem`;
+    const common = {
+      id: `setting-${config.id}`,
+      disabled: saving,
+      "aria-invalid": problem ? true : undefined,
+      "aria-describedby": problem ? problemId : undefined,
+    };
+    const numeric = config.kind === "integer" || config.kind === "count";
+
+    let control: React.ReactNode;
+    if (config.kind === "list") {
+      control = (
+        <SelectWrapper>
+          <select {...common} value={value} onChange={(e) => page.change(config, e.target.value)} className={selectClass}>
+            {!config.choices.includes(value) && <option value={value}>{value}</option>}
+            {config.choices.map((choice) => (
+              <option key={choice} value={choice}>
+                {choice}
+              </option>
+            ))}
+          </select>
+        </SelectWrapper>
+      );
+    } else {
+      control = (
+        <input
+          {...common}
+          type={config.kind === "time" ? "time" : numeric ? "number" : "text"}
+          inputMode={numeric ? "numeric" : undefined}
+          min={numeric ? (config.kind === "count" ? 0 : 1) : undefined}
+          step={numeric ? 1 : undefined}
+          value={value}
+          onKeyDown={numeric ? (e) => NOT_DIGITS.has(e.key) && e.preventDefault() : undefined}
+          onChange={(e) => {
+            if (numeric && e.target.value !== "" && !/^\d+$/.test(e.target.value)) return;
+            page.change(config, e.target.value);
+          }}
+          className={inputClass}
+        />
+      );
+    }
+
+    return (
+      <FormField key={config.id} label={config.name}>
+        {control}
+        {problem && (
+          <p id={problemId} className="mt-0.5 text-[10px] text-red-600">
+            {labels.problems[problem]}
+          </p>
+        )}
+      </FormField>
+    );
+  }
+
+  let body: React.ReactNode;
+  if (page.projectId === null) {
+    body = <p className="py-8 text-center text-[12px] text-gray-500">{labels.chooseProject}</p>;
+  } else if (!data) {
+    body = loading ? <p className="py-8 text-center text-[12px] text-gray-400" aria-live="polite">{labels.loading}</p> : null;
+  } else if (data.length === 0) {
+    body = <p className="py-8 text-center text-[12px] text-gray-400">{labels.empty}</p>;
+  } else {
+    body = <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">{data.map(field)}</div>;
+  }
 
   return (
     <div className="mx-5 pb-8">
-      {/* Add button */}
-      <div className="mb-4 flex justify-end">
-        <button
-          type="button"
-          onClick={() => setShowAdd(true)}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-[12px] font-semibold text-white hover:bg-blue-700 transition-colors"
-        >
-          {labels.addSlaRule}
-        </button>
-      </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleSave();
+        }}
+        aria-busy={loading || saving || undefined}
+        className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm"
+      >
+        <div className="border-b border-gray-100 px-6 py-4">
+          <h2 className="text-[14px] font-bold text-gray-900">{labels.title}</h2>
+          <p className="mt-0.5 text-[11px] text-gray-500">{labels.subtitle}</p>
+        </div>
 
-      {/* Table */}
-      <div className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
-        <table className="w-full text-start">
-          <thead>
-            <tr className="border-b border-gray-100 bg-gray-50/60">
-              <th className="px-5 py-2.5 text-start text-[10px] font-semibold uppercase tracking-wider text-gray-400">
-                {labels.service}
-              </th>
-              <th className="px-5 py-2.5 text-start text-[10px] font-semibold uppercase tracking-wider text-gray-400">
-                {labels.priority}
-              </th>
-              <th className="px-5 py-2.5 text-start text-[10px] font-semibold uppercase tracking-wider text-gray-400">
-                {labels.sla}
-              </th>
-              <th className="px-5 py-2.5 text-start text-[10px] font-semibold uppercase tracking-wider text-gray-400">
-                {labels.escalationTo}
-              </th>
-              <th className="px-5 py-2.5 text-center text-[10px] font-semibold uppercase tracking-wider text-gray-400">
-                {labels.actions}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.map((rule) => (
-              <tr
-                key={rule.id}
-                className="border-b border-gray-50 last:border-b-0 hover:bg-gray-50/40 transition-colors"
-              >
-                <td className="px-5 py-3.5 text-[12px] font-semibold text-gray-900">
-                  {rule.service}
-                </td>
-                <td className="px-5 py-3.5">
-                  <span
-                    className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-semibold capitalize ${priorityStyles[rule.priority]}`}
-                  >
-                    {rule.priority.charAt(0).toUpperCase() + rule.priority.slice(1)}
-                  </span>
-                </td>
-                <td className="px-5 py-3.5 text-[12px] font-mono text-gray-600">
-                  {rule.slaHours} {labels.hrs}
-                </td>
-                <td className="px-5 py-3.5 text-[12px] text-gray-700">
-                  {rule.escalationTo}
-                </td>
-                <td className="px-5 py-3.5 text-center">
-                  <button
-                    type="button"
-                    onClick={() => setEditing(rule)}
-                    className="text-[12px] font-medium text-blue-600 hover:text-blue-700 transition-colors"
-                  >
-                    {labels.edit}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+        <div className="flex flex-col gap-4 px-6 py-5">
+          {failure && <ApiFailureNotice failure={failure} onRetry={reload} />}
+          {page.save.failure && <ApiFailureNotice failure={page.save.failure} />}
+          {body}
+        </div>
 
-      {/* Add / Edit Modal */}
-      {(showAdd || editing) && (
-        <ModalWrapper onClose={() => { setShowAdd(false); setEditing(null); }} width="max-w-md">
-          {/* Header */}
-          <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
-            <h2 className="text-[14px] font-bold text-gray-900">
-              {editing ? `${labels.edit} SLA Rule` : labels.addSlaRule}
-            </h2>
-            <CloseButton onClick={() => { setShowAdd(false); setEditing(null); }} />
-          </div>
-          {/* Body */}
-          <div className="flex flex-col gap-3 px-6 py-5">
-            <div className="flex flex-col gap-1">
-              <label className="text-[11px] font-medium text-gray-500">{labels.serviceName}</label>
-              <input
-                type="text"
-                defaultValue={editing?.service ?? ""}
-                className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-[12px] text-gray-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-[11px] font-medium text-gray-500">{labels.priorityLabel}</label>
-              <SelectWrapper>
-                <select
-                  defaultValue={editing?.priority ?? "medium"}
-                  className="h-9 w-full appearance-none rounded-lg border border-gray-200 bg-white ps-3 pe-10 text-[12px] text-gray-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
-                >
-                  <option value="critical">Critical</option>
-                  <option value="high">High</option>
-                  <option value="medium">Medium</option>
-                  <option value="low">Low</option>
-                </select>
-              </SelectWrapper>
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-[11px] font-medium text-gray-500">{labels.slaHours}</label>
-              <input
-                type="number"
-                defaultValue={editing?.slaHours ?? ""}
-                className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-[12px] text-gray-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-[11px] font-medium text-gray-500">{labels.escalationLabel}</label>
-              <input
-                type="text"
-                defaultValue={editing?.escalationTo ?? ""}
-                className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-[12px] text-gray-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
-              />
-            </div>
-          </div>
-          {/* Footer */}
-          <div className="flex justify-end gap-2 border-t border-gray-100 px-6 py-4">
+        {data && data.length > 0 && (
+          <div className="flex justify-end border-t border-gray-100 px-6 py-4">
             <button
-              type="button"
-              onClick={() => { setShowAdd(false); setEditing(null); }}
-              className="rounded-lg border border-gray-200 px-4 py-1.5 text-[12px] font-medium text-gray-600 hover:bg-gray-50 transition-colors"
+              type="submit"
+              disabled={saving || !page.dirty}
+              className="rounded-lg bg-blue-600 px-4 py-2 text-[12px] font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
             >
-              {labels.cancel}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                toast.success(editing ? labels.updated : labels.added);
-                setShowAdd(false);
-                setEditing(null);
-              }}
-              className="rounded-lg bg-blue-600 px-4 py-1.5 text-[12px] font-semibold text-white hover:bg-blue-700 transition-colors"
-            >
-              {labels.save}
+              {saving ? labels.saving : labels.save}
             </button>
           </div>
-        </ModalWrapper>
-      )}
+        )}
+      </form>
     </div>
   );
 }

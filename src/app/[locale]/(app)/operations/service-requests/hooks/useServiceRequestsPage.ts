@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useScopeProjectId } from "@/src/components/ProjectScope";
 import { useApiDownload } from "@/src/hooks/useApiDownload";
 import { useApiQuery } from "@/src/hooks/useApiQuery";
+import { useProjectOptions } from "@/src/hooks/useProjectOptions";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
 import {
   fetchServiceRequestStats,
@@ -10,7 +12,6 @@ import {
   serviceRequestsSheetRequest,
   type ServiceRequestFilters,
 } from "@/src/services/serviceRequests";
-import { fetchProjectOptions } from "@/src/services/projects";
 
 type Options = {
   apiBaseUrl: string | null;
@@ -23,10 +24,12 @@ type Options = {
  * export of every request the filters match.
  */
 export function useServiceRequestsPage({ apiBaseUrl, portalBaseUrl }: Options) {
+  const scopeProjectId = useScopeProjectId();
   const [search, setSearchValue] = useState("");
   const [exact, setExactValue] = useState(false);
   const [statusId, setStatusIdValue] = useState<number | null>(null);
-  const [projectId, setProjectIdValue] = useState<number | null>(null);
+  const [projectChoice, setProjectIdValue] = useState<number | null>(null);
+  const projectId = scopeProjectId ?? projectChoice;
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
@@ -49,13 +52,8 @@ export function useServiceRequestsPage({ apiBaseUrl, portalBaseUrl }: Options) {
     load: ({ apiBaseUrl, locale }) => fetchServiceRequestStats(apiBaseUrl, filters, locale),
   });
 
-  // The employee's projects; with none to offer, the filter stays hidden.
-  const projects = useApiQuery({
-    apiBaseUrl,
-    portalBaseUrl,
-    key: "projects",
-    load: ({ apiBaseUrl, locale }) => fetchProjectOptions(apiBaseUrl, { activeOnly: true }, locale),
-  });
+  // The projects to filter by; with none to offer, the filter stays hidden.
+  const projects = useProjectOptions({ apiBaseUrl, portalBaseUrl, activeOnly: true });
 
   // A new filter starts again from the first page.
   const setSearch = useCallback((value: string) => {

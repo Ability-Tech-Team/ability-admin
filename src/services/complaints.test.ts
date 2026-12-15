@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  addComplaintResponse,
+  changeComplaintStatus,
   COMPLAINT_STATUS,
   ComplaintsAnswerError,
   complaintFiltersQuery,
@@ -74,6 +76,7 @@ describe("toComplaintPage", () => {
       complaints: [
         {
           id: 412,
+          projectId: 2,
           title: null,
           typeName: "General",
           details: "Noise after quiet hours from the unit above.",
@@ -121,26 +124,29 @@ describe("toComplaintPage", () => {
 
 describe("complaintFiltersQuery", () => {
   it("looks for a complaint number", () => {
-    expect(complaintFiltersQuery({ search: " 412 ", statusId: null })).toEqual({
+    expect(complaintFiltersQuery({ search: " 412 ", statusId: null, projectId: 7 })).toEqual({
       complain_id: "412",
       customer_name: undefined,
       status_id: undefined,
+      project_id: 7,
     });
   });
 
   it("looks for anything else in the customer's name", () => {
-    expect(complaintFiltersQuery({ search: "Ahmed", statusId: COMPLAINT_STATUS.open })).toEqual({
+    expect(complaintFiltersQuery({ search: "Ahmed", statusId: COMPLAINT_STATUS.open, projectId: null })).toEqual({
       complain_id: undefined,
       customer_name: "Ahmed",
       status_id: 1,
+      project_id: 1,
     });
   });
 
-  it("sends nothing for an empty search", () => {
-    expect(complaintFiltersQuery({ search: "   ", statusId: null })).toEqual({
+  it("sends nothing for an empty search, and every project (1) without one", () => {
+    expect(complaintFiltersQuery({ search: "   ", statusId: null, projectId: null })).toEqual({
       complain_id: undefined,
       customer_name: undefined,
       status_id: undefined,
+      project_id: 1,
     });
   });
 });
@@ -156,14 +162,34 @@ describe("fetchComplaints", () => {
     );
     vi.stubGlobal("fetch", fetchImpl);
     try {
-      await fetchComplaints("https://api.test/admin", { search: "Ahmed", statusId: 3 }, 1, "ar");
+      await fetchComplaints("https://api.test/admin", { search: "Ahmed", statusId: 3, projectId: 7 }, 1, "ar");
     } finally {
       vi.unstubAllGlobals();
     }
     expect(fetchImpl).toHaveBeenCalledWith(
-      "https://api.test/admin/orders/complains?customer_name=Ahmed&status_id=3&page=1&limit=10",
+      "https://api.test/admin/orders/complains?customer_name=Ahmed&status_id=3&project_id=7&page=1&limit=10",
       expect.objectContaining({ method: "GET" }),
     );
+  });
+});
+
+describe("complaint actions", () => {
+  it("name the complaint's own project", async () => {
+    const fetchImpl = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+      async () =>
+        new Response(JSON.stringify({ result: { message: "OK" }, success: true, statusCode: 200 }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchImpl);
+    try {
+      await addComplaintResponse("https://api.test/admin", 412, 2, " Fixed ", "en");
+      await changeComplaintStatus("https://api.test/admin", 412, 2, COMPLAINT_STATUS.open, "en");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(fetchImpl.mock.calls.map(([url, init]) => [url, init?.body])).toEqual([
+      ["https://api.test/admin/orders/complains/412/response", JSON.stringify({ project_id: 2, response: "Fixed" })],
+      ["https://api.test/admin/orders/complains/412/change-status", JSON.stringify({ project_id: 2, status_id: 1 })],
+    ]);
   });
 });
 

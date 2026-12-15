@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiDelete, apiGet, apiPost, apiPut } from "@/src/lib/apiClient";
+import { ALL_PROJECTS_ID, readProjectId } from "@/src/lib/projectQuery";
 
 /**
  * Community guidelines (`/admin/content/guidelines`,
@@ -27,7 +28,7 @@ function parse<S extends z.ZodType>(schema: S, result: unknown, route: string): 
 }
 
 /** `projectEnums.ALL_PROJECTS`: content every project's app shows. Super Admin only for writes. */
-export const ALL_PROJECTS_ID = 1;
+export { ALL_PROJECTS_ID };
 
 /** `CreateGuidelineDto` limits. */
 export const GUIDELINE_TITLE_MAX = 255;
@@ -115,7 +116,7 @@ export type GuidelinesFilter = {
 export function guidelinesQuery({ search, projectId, published, page, limit }: GuidelinesFilter) {
   return {
     search: search.trim(),
-    project_id: projectId ?? undefined,
+    project_id: readProjectId(projectId),
     is_published: published === undefined ? undefined : published ? 1 : 0,
     page,
     limit,
@@ -134,15 +135,19 @@ export async function fetchGuidelines(
 export type GuidelineStats = { published: number; draft: number };
 
 /** The published and draft counts: the list's `total_count` with each flag, one row asked for. */
-export async function fetchGuidelineStats(apiBaseUrl: string, locale: string): Promise<GuidelineStats> {
+export async function fetchGuidelineStats(
+  apiBaseUrl: string,
+  projectId: number | null,
+  locale: string,
+): Promise<GuidelineStats> {
   const count = (published: boolean) =>
-    fetchGuidelines(apiBaseUrl, { search: "", projectId: null, published, page: 1, limit: 1 }, locale);
+    fetchGuidelines(apiBaseUrl, { search: "", projectId, published, page: 1, limit: 1 }, locale);
   const [published, draft] = await Promise.all([count(true), count(false)]);
   return { published: published.totalCount, draft: draft.totalCount };
 }
 
 export async function fetchGuideline(apiBaseUrl: string, id: number, locale: string): Promise<Guideline> {
-  return toGuideline(await apiGet(apiBaseUrl, `/content/guidelines/${id}`, {}, { locale }));
+  return toGuideline(await apiGet(apiBaseUrl, `/content/guidelines/${id}`, { project_id: ALL_PROJECTS_ID }, { locale }));
 }
 
 // POST /content/guidelines, PUT and DELETE /content/guidelines/:id
@@ -169,10 +174,16 @@ export function buildGuidelineBody(input: GuidelineInput) {
   };
 }
 
-/** `UpdateGuidelineDto` (every field optional): only what is given is sent. */
-export function buildGuidelineUpdateBody(input: Partial<GuidelineInput>) {
+/** What an edit changes. A guideline stays in its project. */
+export type GuidelineChanges = Partial<Omit<GuidelineInput, "projectId">>;
+
+/**
+ * `UpdateGuidelineDto`: the guideline's own project, which the API finds it in (the Super Admin
+ * must name it), and only the fields given.
+ */
+export function buildGuidelineUpdateBody(projectId: number, input: GuidelineChanges) {
   return {
-    ...(input.projectId !== undefined && { project_id: input.projectId }),
+    project_id: projectId,
     ...(input.titleEn !== undefined && { en_title: input.titleEn.trim() }),
     ...(input.titleAr !== undefined && { ar_title: input.titleAr.trim() }),
     ...(input.contentEn !== undefined && { en_content: input.contentEn.trim() }),
@@ -196,13 +207,14 @@ export async function createGuideline(
 export async function updateGuideline(
   apiBaseUrl: string,
   id: number,
-  input: Partial<GuidelineInput>,
+  projectId: number,
+  input: GuidelineChanges,
   locale: string,
 ): Promise<void> {
-  await apiPut(apiBaseUrl, `/content/guidelines/${id}`, buildGuidelineUpdateBody(input), { locale });
+  await apiPut(apiBaseUrl, `/content/guidelines/${id}`, buildGuidelineUpdateBody(projectId, input), { locale });
 }
 
-/** The API marks it deleted; it can't be brought back from this app. */
-export async function deleteGuideline(apiBaseUrl: string, id: number, locale: string): Promise<void> {
-  await apiDelete(apiBaseUrl, `/content/guidelines/${id}`, undefined, { locale });
+/** The API marks it deleted; it can't be brought back from this app. `projectId` is the guideline's own. */
+export async function deleteGuideline(apiBaseUrl: string, id: number, projectId: number, locale: string): Promise<void> {
+  await apiDelete(apiBaseUrl, `/content/guidelines/${id}`, { project_id: projectId }, { locale });
 }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiGet, apiPost, apiPut, type ApiQuery } from "@/src/lib/apiClient";
+import { ALL_PROJECTS_ID, readProjectId } from "@/src/lib/projectQuery";
 
 /**
  * Guest invitations: a resident lets a guest into the community app for a while
@@ -129,6 +130,8 @@ export type GuestInvitationFilters = {
   /** Whole-value match instead of part of it. */
   exact: boolean;
   status: GuestInvitationStatus | null;
+  /** One project; null for every project the employee can reach. */
+  projectId: number | null;
 };
 
 /** `GetGuestInvitationsDto`. */
@@ -138,6 +141,7 @@ export function guestInvitationsQuery(filters: GuestInvitationFilters): ApiQuery
     search,
     is_exact: search && filters.exact ? 1 : null,
     status: filters.status,
+    project_id: readProjectId(filters.projectId),
   };
 }
 
@@ -160,10 +164,14 @@ export async function fetchGuestInvitations(
 export type GuestInvitationCounts = { active: number; upcoming: number };
 
 /** How many invitations run now and how many are still to start: two one-row reads. */
-export async function fetchGuestInvitationCounts(apiBaseUrl: string, locale: string): Promise<GuestInvitationCounts> {
+export async function fetchGuestInvitationCounts(
+  apiBaseUrl: string,
+  projectId: number | null,
+  locale: string,
+): Promise<GuestInvitationCounts> {
   const count = async (status: GuestInvitationStatus) =>
     toGuestInvitationsPage(
-      await apiGet(apiBaseUrl, "/customers/guest-invitations", { status, page: 1, limit: 1 }, { locale }),
+      await apiGet(apiBaseUrl, "/customers/guest-invitations", { status, project_id: readProjectId(projectId), page: 1, limit: 1 }, { locale }),
     ).totalCount;
   const [active, upcoming] = await Promise.all([count("active"), count("upcoming")]);
   return { active, upcoming };
@@ -176,7 +184,7 @@ export async function fetchGuestInvitation(
   invitationId: number,
   locale: string,
 ): Promise<GuestInvitation> {
-  const result = await apiGet(apiBaseUrl, `/customers/guest-invitations/${invitationId}`, {}, { locale });
+  const result = await apiGet(apiBaseUrl, `/customers/guest-invitations/${invitationId}`, { project_id: ALL_PROJECTS_ID }, { locale });
   return toGuestInvitation(result);
 }
 
@@ -212,12 +220,21 @@ export async function createGuestInvitation(
 
 // ---- PUT /customers/guest-invitations/:id
 
-/** Cancels the invitation (`is_active: 0`) or brings it back (`1`). */
+/**
+ * Cancels the invitation (`is_active: 0`) or brings it back (`1`). `projectId` is the
+ * invitation's own, which the API finds it in (the Super Admin must name it).
+ */
 export async function setGuestInvitationActive(
   apiBaseUrl: string,
   invitationId: number,
+  projectId: number,
   active: boolean,
   locale: string,
 ): Promise<void> {
-  await apiPut(apiBaseUrl, `/customers/guest-invitations/${invitationId}`, { is_active: active ? 1 : 0 }, { locale });
+  await apiPut(
+    apiBaseUrl,
+    `/customers/guest-invitations/${invitationId}`,
+    { project_id: projectId, is_active: active ? 1 : 0 },
+    { locale },
+  );
 }

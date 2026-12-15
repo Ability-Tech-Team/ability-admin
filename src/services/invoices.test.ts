@@ -8,6 +8,7 @@ import {
   canRecordPayment,
   createInvoice,
   downloadInvoicesSheet,
+  fetchInvoice,
   invoiceFiltersQuery,
   invoiceStatusKey,
   sheetFileName,
@@ -136,7 +137,7 @@ describe("invoiceFiltersQuery", () => {
       search: "",
       is_exact: undefined,
       invoice_status_id: null,
-      project_id: null,
+      project_id: 1,
       invoice_type_id: null,
     });
   });
@@ -337,5 +338,85 @@ describe("sheetFileName", () => {
     expect(sheetFileName('attachment; filename="a.xlsx"')).toBe("a.xlsx");
     expect(sheetFileName("attachment; filename=b.xlsx")).toBe("b.xlsx");
     expect(sheetFileName(null)).toBe("invoices.xlsx");
+  });
+});
+
+describe("fetchInvoice", () => {
+  // The list's answer for one invoice raised for a service request and paid online.
+  const row = {
+    id: "173",
+    unit_number: "A-1",
+    invoice_number: "261125122000133",
+    project_id: 2,
+    ticket_id: 61,
+    invoice_status_id: 2,
+    total_amount: "100",
+    created_at: "2026-11-25, 12:30",
+    notes: null,
+    invoice_date: "2026-11-25",
+    customer_name: "Owner",
+    customer_mobile: "01076560009",
+    void_reason: null,
+    refund_reason: null,
+    unit_id: 234,
+    invoice_transactions: [
+      {
+        id: "55",
+        total_amount: "60.5",
+        reference_number: "1795602636471",
+        transaction_date: "2026-11-25",
+        payment_type_name: "Online",
+        transactions_created_by: null,
+      },
+    ],
+    invoice_status_name: "Collected",
+    invoice_type_name: "Maintenance",
+    project_name: "Main Project",
+    invoice_created_by: null,
+    logs: [{ log_id: "208", invoice_status_name: "Collected", description: "Invoice collected online", created_by: null, created_at: "2026-11-25, 12:30" }],
+    refunded_amount: 0,
+    requester_name: "Owner",
+    services: [{ service_id: 39, service_name: "Plumbing", quantity: 1, price: 100, total_price: 100 }],
+  };
+
+  async function load(invoices: unknown[], id = "173") {
+    const fetchImpl = vi.fn(async () =>
+      Response.json({ result: { total_count: invoices.length, total_pages: 1, invoices }, success: true, statusCode: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchImpl);
+    try {
+      return { invoice: await fetchInvoice("https://api.test/admin", id, "en"), url: fetchImpl.mock.calls[0]?.[0 as never] };
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }
+
+  it("asks the list for that invoice and adapts everything on it", async () => {
+    const { invoice, url } = await load([row]);
+    expect(url).toBe("https://api.test/admin/orders/invoices?invoice_id=173&project_id=1&page=1&limit=1");
+    expect(invoice).toMatchObject({
+      id: "173",
+      invoiceNumber: "261125122000133",
+      totalAmount: 100,
+      paidAmount: 60.5,
+      ticketId: 61,
+      customerMobile: "01076560009",
+      createdAt: "2026-11-25, 12:30",
+      refundedAmount: 0,
+      services: [{ id: 39, name: "Plumbing", quantity: 1, price: 100, total: 100 }],
+      payments: [{ id: "55", method: "Online", reference: "1795602636471", amount: 60.5, date: "2026-11-25", by: null }],
+      logs: [{ id: "208", description: "Invoice collected online", statusName: "Collected", by: null, at: "2026-11-25, 12:30" }],
+    });
+  });
+
+  it("takes an invoice without a service request, payments or history", async () => {
+    const plain = { ...row, services: undefined, requester_name: undefined };
+    const { invoice } = await load([{ ...plain, ticket_id: null, invoice_transactions: [], logs: [] }]);
+    expect(invoice).toMatchObject({ ticketId: null, requesterName: null, services: [], payments: [], logs: [], paidAmount: 0 });
+  });
+
+  it("reports a missing invoice as not found, and never shows another one", async () => {
+    await expect(load([])).rejects.toMatchObject({ status: 404 });
+    await expect(load([row], "999")).rejects.toMatchObject({ status: 404 });
   });
 });

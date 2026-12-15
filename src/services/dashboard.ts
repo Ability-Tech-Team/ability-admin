@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { apiGet } from "@/src/lib/apiClient";
+import { readProjectId } from "@/src/lib/projectQuery";
 
 /**
  * The dashboard's figures (`GET /admin/dashboard/...`,
- * ability-crm-api/apps/community-admin/src/dashboard): Super Admin only. Each call resolves
+ * ability-crm-api/apps/community-admin/src/dashboard): every project or one for the Super Admin,
+ * and always the sign-in project for anyone else. Each call resolves
  * with the adapted answer or throws: `ApiError` (src/lib/apiClient.ts) when the API refuses
  * or can't be reached, `DashboardAnswerError` when an answer doesn't have the expected shape.
  */
@@ -14,6 +16,9 @@ import { apiGet } from "@/src/lib/apiClient";
  * created, so a period's "Total Units" are the units added in it.
  */
 export type DashboardPeriod = { startDate: string; endDate: string };
+
+/** What the figures cover: the period, and one project or (null) every project. */
+export type DashboardFilter = DashboardPeriod & { projectId: number | null };
 
 export class DashboardAnswerError extends Error {
   constructor(route: string) {
@@ -28,8 +33,8 @@ function parse<S extends z.ZodType>(schema: S, result: unknown, route: string): 
   return parsed.data;
 }
 
-function periodQuery({ startDate, endDate }: DashboardPeriod) {
-  return { start_date: startDate, end_date: endDate };
+function filterQuery({ startDate, endDate, projectId }: DashboardFilter) {
+  return { start_date: startDate, end_date: endDate, project_id: readProjectId(projectId) };
 }
 
 const count = z.number().int().nonnegative();
@@ -89,10 +94,10 @@ export function toDashboardMetrics(result: unknown): DashboardMetrics {
 
 export async function fetchDashboardMetrics(
   apiBaseUrl: string,
-  period: DashboardPeriod,
+  filter: DashboardFilter,
   locale: string,
 ): Promise<DashboardMetrics> {
-  const result = await apiGet(apiBaseUrl, "/dashboard/metrics", periodQuery(period), { locale });
+  const result = await apiGet(apiBaseUrl, "/dashboard/metrics", filterQuery(filter), { locale });
   return toDashboardMetrics(result);
 }
 
@@ -130,10 +135,10 @@ export function toTopServices(result: unknown): TopService[] {
 /** The five most requested services, month by month. Without a period, the last five months. */
 export async function fetchTopServices(
   apiBaseUrl: string,
-  period: DashboardPeriod,
+  filter: DashboardFilter,
   locale: string,
 ): Promise<TopService[]> {
-  const result = await apiGet(apiBaseUrl, "/dashboard/top-services", periodQuery(period), {
+  const result = await apiGet(apiBaseUrl, "/dashboard/top-services", filterQuery(filter), {
     locale,
   });
   return toTopServices(result);
@@ -176,13 +181,13 @@ export function toProjectOccupancy(result: unknown): ProjectOccupancy[] {
   }));
 }
 
-/** Every active project, in the API's order. */
+/** The active project asked for, or every active one, in the API's order. */
 export async function fetchOccupancy(
   apiBaseUrl: string,
-  period: DashboardPeriod,
+  filter: DashboardFilter,
   locale: string,
 ): Promise<ProjectOccupancy[]> {
-  const result = await apiGet(apiBaseUrl, "/dashboard/occupancy", periodQuery(period), {
+  const result = await apiGet(apiBaseUrl, "/dashboard/occupancy", filterQuery(filter), {
     locale,
   });
   return toProjectOccupancy(result);
@@ -239,8 +244,9 @@ export function toLatestServiceRequests(result: unknown): LatestServiceRequest[]
 /** The five newest service requests, whatever their status; no period applies. */
 export async function fetchLatestServiceRequests(
   apiBaseUrl: string,
+  projectId: number | null,
   locale: string,
 ): Promise<LatestServiceRequest[]> {
-  const result = await apiGet(apiBaseUrl, "/dashboard/latest-service-requests", {}, { locale });
+  const result = await apiGet(apiBaseUrl, "/dashboard/latest-service-requests", { project_id: readProjectId(projectId) }, { locale });
   return toLatestServiceRequests(result);
 }

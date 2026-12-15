@@ -30,6 +30,8 @@ const answer = {
   ],
   sub_projects: [{ id: 4, project_id: 2, project_code: "PH1", name: "PH1", en_name: null, ar_name: null }],
   departments: [{ ...named(7, "Maintenance"), show_in_mobile: 1, is_active: 1 }],
+  positions: [named(5, "Supervisor")],
+  employee_types: [named(2, "Agent")],
   invoice_types: [{ ...named(8, "Maintenance fee"), is_maintenance: 1, is_rental: 0 }],
   complain_types: [{ ...named(9, "Noise"), department_id: 7, is_active: 1 }],
   complain_statuses: [named(1, "Open")],
@@ -55,6 +57,8 @@ describe("toDropdowns", () => {
       ],
       subProjects: [{ id: 4, name: "PH1" }],
       departments: [{ id: 7, name: "Maintenance" }],
+      positions: [{ id: 5, name: "Supervisor" }],
+      employeeTypes: [{ id: 2, name: "Agent" }],
       invoiceTypes: [{ id: 8, name: "Maintenance fee" }],
       complaintTypes: [{ id: 9, name: "Noise", departmentId: 7 }],
       complaintStatuses: [{ id: 1, name: "Open" }],
@@ -107,7 +111,7 @@ describe("requests", () => {
       vi.unstubAllGlobals();
     }
     expect(fetchImpl).toHaveBeenNthCalledWith(1, "https://api.test/admin/definitions/all-dropdowns?project_id=2", expect.objectContaining({ method: "GET" }));
-    expect(fetchImpl).toHaveBeenNthCalledWith(2, "https://api.test/admin/definitions/all-dropdowns", expect.objectContaining({ method: "GET" }));
+    expect(fetchImpl).toHaveBeenNthCalledWith(2, "https://api.test/admin/definitions/all-dropdowns?project_id=1", expect.objectContaining({ method: "GET" }));
   });
 
   it("asks for a department's active services in a project", async () => {

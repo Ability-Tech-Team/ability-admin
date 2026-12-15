@@ -32,15 +32,18 @@ export function getPortalBaseUrl(): string | null {
 
 /**
  * The Portal's sign-in page, which opens `returnTo` afterwards. The Portal
- * follows it only when it points into a configured product address.
+ * follows it only when it points into a configured product address. `notice` is what that page
+ * says: without one, it says the session ended.
  */
 export function buildPortalSignInUrl(
   portalBaseUrl: string,
   locale: string,
   returnTo: string,
+  notice?: "signed-out",
 ): string {
   const url = new URL(`${portalBaseUrl}/${locale}/sign-in`);
   url.searchParams.set("returnTo", returnTo);
+  if (notice) url.searchParams.set("notice", notice);
   return url.toString();
 }
 

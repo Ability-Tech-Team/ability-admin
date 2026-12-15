@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import PageHeader from "@/src/components/PageHeader";
 import OperationsTabs from "./components/OperationsTabs";
 import ProductAccessNotice from "@/src/components/ProductAccessNotice";
+import { ProjectScopedContent } from "@/src/components/ProjectScope";
 import { requireProductAccess } from "@/src/lib/access";
 import { readBrowserApiConfig } from "@/src/lib/apiConfig";
 
@@ -33,7 +34,7 @@ export default async function OperationsLayout({ params, children }: Props) {
         subtitle={t("subtitle")}
       />
       <OperationsTabs apiBaseUrl={apiBaseUrl} />
-      {children}
+      <ProjectScopedContent>{children}</ProjectScopedContent>
     </div>
   );
 }

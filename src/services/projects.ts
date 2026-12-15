@@ -1,11 +1,12 @@
 import { z } from "zod";
-import { apiGet, apiPost, apiPut } from "@/src/lib/apiClient";
+import { ApiError, apiGet, apiPost, apiPut } from "@/src/lib/apiClient";
+import type { SessionDetails } from "@/src/lib/sessionDetails";
 
 /**
  * Projects (`/admin/projects`, ability-crm-api/apps/community-admin/src/projects, answers
  * built by libs/domain/src/company-projects/company-projects.service.ts). Super Admin only:
- * other roles get 403. The pickers' list, `GET /admin/projects/accessible`
- * (`fetchProjectOptions`), is open to every employee. Each call resolves with the adapted answer or throws: `ApiError`
+ * other roles get 403, and the pickers offer them their sign-in project (`fetchProjectChoices`).
+ * Each call resolves with the adapted answer or throws: `ApiError`
  * (src/lib/apiClient.ts) when the API refuses or can't be reached, `ProjectsAnswerError` when
  * an answer doesn't have the expected shape.
  */
@@ -127,7 +128,7 @@ export function toProjectsPage(result: unknown): ProjectsPage {
 
 /**
  * Sample project names for the screens not connected to the API yet (events, users). TODO:
- * replace with `fetchProjectOptions`, loaded in the browser, when those screens are connected.
+ * replace with `useProjectOptions`, loaded in the browser, when those screens are connected.
  */
 export async function fetchProjectFilterOptions(): Promise<{ value: string; label: string }[]> {
   const names = ["Marina Heights", "Palm Residences", "Corniche Gardens", "Downtown Towers", "Business Bay Complex"];
@@ -167,6 +168,21 @@ export async function fetchProjects(
   return toProjectsPage(result);
 }
 
+/**
+ * The list narrowed to one project, when it matches the filter. The route takes no id, so it is
+ * found in one large page, as the pickers read theirs.
+ */
+export async function fetchOneProject(
+  apiBaseUrl: string,
+  projectId: number,
+  filter: ProjectsFilter,
+  locale: string,
+): Promise<ProjectsPage> {
+  const all = await fetchProjects(apiBaseUrl, { ...filter, page: 1, limit: PROJECT_OPTIONS_LIMIT }, locale);
+  const projects = all.projects.filter((project) => project.id === projectId);
+  return { projects, totalCount: projects.length, totalPages: projects.length };
+}
+
 /** A project to pick in a filter or a form. The one project list every screen's pickers use. */
 export type ProjectOption = { id: number; name: string; active: boolean };
 
@@ -174,20 +190,21 @@ export type ProjectOption = { id: number; name: string; active: boolean };
  * Only what a picker needs, so one project with an odd field (say a missing Arabic name) can't
  * take every screen's project filter down with it, as the full list's stricter parse would.
  */
-const optionsSchema = z.array(
-  z.object({
-    id: z.number().int(),
-    name: z.string().nullable().optional(),
-    en_name: z.string(),
-    is_active: activeFlag,
-  }),
-);
+const optionsSchema = z.object({
+  projects: z.array(
+    z.object({
+      id: z.number().int(),
+      name: z.string().nullable().optional(),
+      en_name: z.string(),
+      is_active: activeFlag,
+    }),
+  ),
+});
 
-/** `GET /projects/accessible` (ProjectService.getAccessibleProjects in libs/domain/src/project). */
 export function toProjectOptions(result: unknown): ProjectOption[] {
   const parsed = optionsSchema.safeParse(result);
-  if (!parsed.success) throw new ProjectsAnswerError("projects/accessible");
-  return parsed.data.map((project) => ({
+  if (!parsed.success) throw new ProjectsAnswerError("projects (options)");
+  return parsed.data.projects.map((project) => ({
     id: project.id,
     name: project.name || project.en_name,
     active: project.is_active === 1,
@@ -195,18 +212,48 @@ export function toProjectOptions(result: unknown): ProjectOption[] {
 }
 
 /**
- * The projects the signed-in employee can work in (or only the active ones), for pickers. Open to
- * every employee: all projects for the Super Admin, else the sign-in project plus the other
- * projects the employee was given access to.
+ * Every project (or only the active ones), for pickers. There is no lighter route; this is the
+ * Super Admin-only list, asked for one large page.
  */
+export const PROJECT_OPTIONS_LIMIT = 500;
+
 export async function fetchProjectOptions(
   apiBaseUrl: string,
   { activeOnly }: { activeOnly: boolean },
   locale: string,
 ): Promise<ProjectOption[]> {
-  const result = await apiGet(apiBaseUrl, "/projects/accessible", {}, { locale });
-  const options = toProjectOptions(result);
-  return activeOnly ? options.filter((project) => project.active) : options;
+  const result = await apiGet(
+    apiBaseUrl,
+    "/projects",
+    { is_active: activeOnly ? 1 : undefined, page: 1, limit: PROJECT_OPTIONS_LIMIT },
+    { locale },
+  );
+  return toProjectOptions(result);
+}
+
+export type ProjectChoices = {
+  projects: ProjectOption[];
+  /** The only project offered, to a user who can't pick one; null for the Super Admin. */
+  ownProject: ProjectOption | null;
+};
+
+/**
+ * The projects the signed-in user can pick. Only the Super Admin may list projects; anyone else
+ * (403) works in one, the project they signed in to, so it is the only choice.
+ */
+export async function fetchProjectChoices(
+  apiBaseUrl: string,
+  { activeOnly, sessionProject }: { activeOnly: boolean; sessionProject: SessionDetails["project"] },
+  locale: string,
+): Promise<ProjectChoices> {
+  try {
+    return { projects: await fetchProjectOptions(apiBaseUrl, { activeOnly }, locale), ownProject: null };
+  } catch (error) {
+    const refused = error instanceof ApiError && error.status === 403 && error.kind !== "password_change_required";
+    if (!refused || !sessionProject) throw error;
+    const ownProject = { id: sessionProject.id, name: sessionProject.name ?? `#${sessionProject.id}`, active: true };
+    return { projects: [ownProject], ownProject };
+  }
 }
 
 // POST /projects and PUT /projects/:id (form-data, AttachmentsInterceptor(PROJECT_FILES))

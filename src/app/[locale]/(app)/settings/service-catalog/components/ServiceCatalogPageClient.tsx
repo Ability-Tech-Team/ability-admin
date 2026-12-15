@@ -1,17 +1,21 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
-import type { ServiceItem } from "@/src/services/serviceCatalog";
 import ToggleSwitch from "@/src/components/ToggleSwitch";
 import FilterDropdown from "@/src/components/FilterDropdown";
 import SelectWrapper from "@/src/components/SelectWrapper";
 import ModalWrapper from "@/src/components/ModalWrapper";
 import CloseButton from "@/src/components/CloseButton";
+import ApiFailureNotice from "@/src/components/ApiFailureNotice";
+import { useServiceCatalogPage } from "../hooks/useServiceCatalogPage";
+import { formatPrice } from "../utils";
 
 type Props = {
-  data: ServiceItem[];
-  departmentOptions: { value: string; label: string }[];
+  /** Where the browser calls the API, or null when the sign-in names none this app trusts. */
+  apiBaseUrl: string | null;
+  /** Ability Portal, for signing in again when the session has ended. */
+  portalBaseUrl: string | null;
   statusOptions: { value: string; label: string }[];
   labels: {
     searchPlaceholder: string;
@@ -27,45 +31,20 @@ type Props = {
     save: string;
     cancel: string;
     added: string;
+    loading: string;
+    empty: string;
+    notAvailable: string;
   };
 };
 
-export default function ServiceCatalogPageClient({ data, departmentOptions, statusOptions, labels }: Props) {
-  const [services, setServices] = useState(data);
-  const [search, setSearch] = useState("");
-  const [deptFilter, setDeptFilter] = useState<Set<string>>(new Set());
-  const [statusFilter, setStatusFilter] = useState<Set<string>>(new Set());
+/**
+ * The service catalog, read from the API and filtered on the screen. Adding a service and
+ * switching one on or off have no admin route yet, so those controls are disabled.
+ */
+export default function ServiceCatalogPageClient({ apiBaseUrl, portalBaseUrl, statusOptions, labels }: Props) {
+  const page = useServiceCatalogPage({ apiBaseUrl, portalBaseUrl });
+  const { list, shown, departmentOptions } = page;
   const [showAdd, setShowAdd] = useState(false);
-
-  const filtered = useMemo(() => {
-    let result = services;
-    if (deptFilter.size > 0) {
-      result = result.filter((s) => deptFilter.has(s.department.toLowerCase().replace(/\s+/g, "-")));
-    }
-    if (statusFilter.size > 0) {
-      result = result.filter((s) => {
-        if (statusFilter.has("active") && s.active) return true;
-        if (statusFilter.has("inactive") && !s.active) return true;
-        return false;
-      });
-    }
-    if (search.trim()) {
-      const q = search.toLowerCase();
-      result = result.filter(
-        (s) =>
-          s.name.toLowerCase().includes(q) ||
-          s.department.toLowerCase().includes(q) ||
-          s.description.toLowerCase().includes(q),
-      );
-    }
-    return result;
-  }, [services, deptFilter, statusFilter, search]);
-
-  function toggleActive(id: string) {
-    setServices((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, active: !s.active } : s)),
-    );
-  }
 
   return (
     <div className="mx-5 pb-8">
@@ -79,8 +58,8 @@ export default function ServiceCatalogPageClient({ data, departmentOptions, stat
             </svg>
             <input
               type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              value={page.search}
+              onChange={(e) => page.setSearch(e.target.value)}
               placeholder={labels.searchPlaceholder}
               className="h-9 w-[240px] rounded-lg border border-gray-200 bg-white ps-7 pe-2 text-[10.5px] text-gray-700 outline-none placeholder:text-gray-400 focus:border-blue-400 focus:ring-1 focus:ring-blue-400 transition-colors"
             />
@@ -88,7 +67,12 @@ export default function ServiceCatalogPageClient({ data, departmentOptions, stat
 
           {/* Exact search */}
           <label className="flex items-center gap-1 cursor-pointer select-none">
-            <input type="checkbox" className="h-3 w-3 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
+            <input
+              type="checkbox"
+              checked={page.exact}
+              onChange={(e) => page.setExact(e.target.checked)}
+              className="h-3 w-3 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+            />
             <span className="text-[12px] text-gray-500">{labels.exactSearch}</span>
           </label>
 
@@ -96,29 +80,42 @@ export default function ServiceCatalogPageClient({ data, departmentOptions, stat
           <FilterDropdown
             label={labels.departments}
             options={departmentOptions}
-            onChange={setDeptFilter}
+            onChange={page.setDepartmentIds}
           />
 
           {/* Status filter */}
           <FilterDropdown
             label={labels.status}
             options={statusOptions}
-            onChange={setStatusFilter}
+            onChange={page.setStatuses}
           />
         </div>
 
         <button
           type="button"
           onClick={() => setShowAdd(true)}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-[12px] font-semibold text-white hover:bg-blue-700 transition-colors"
+          disabled
+          title={labels.notAvailable}
+          className="rounded-lg bg-blue-600 px-4 py-2 text-[12px] font-semibold text-white hover:bg-blue-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue-600"
         >
           {labels.addService}
         </button>
       </div>
 
+      {list.failure && <ApiFailureNotice failure={list.failure} onRetry={list.reload} className="mb-4" />}
+
+      {shown.length === 0 && (
+        <div className="py-10 text-center text-[12px] text-gray-400">
+          {list.loading ? labels.loading : list.data ? labels.empty : "—"}
+        </div>
+      )}
+
       {/* Grid */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {filtered.map((service) => (
+      <div
+        className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${list.loading && list.data ? "opacity-60" : ""}`}
+        aria-busy={list.loading}
+      >
+        {shown.map((service) => (
           <div
             key={service.id}
             className="flex flex-col gap-2 rounded-xl border border-gray-100 bg-white px-5 py-4 shadow-sm"
@@ -126,22 +123,26 @@ export default function ServiceCatalogPageClient({ data, departmentOptions, stat
             {/* Top row: name + toggle */}
             <div className="flex items-center justify-between">
               <span className="text-[13px] font-bold text-gray-900">{service.name}</span>
-              <ToggleSwitch checked={service.active} onChange={() => toggleActive(service.id)} />
+              {service.active === null ? (
+                <span className="text-[11px] text-gray-300">—</span>
+              ) : (
+                <ToggleSwitch checked={service.active} onChange={() => {}} disabled title={labels.notAvailable} />
+              )}
             </div>
 
             {/* Department badge */}
             <div>
               <span className="inline-block rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[10px] font-medium text-blue-600">
-                {service.department}
+                {service.department ?? "—"}
               </span>
             </div>
 
             {/* Description */}
-            <p className="text-[12px] text-gray-500">{service.description}</p>
+            {service.description && <p className="text-[12px] text-gray-500">{service.description}</p>}
 
-            {/* Base cost */}
+            {/* Base cost, without a currency */}
             <p className="text-[12px] text-gray-700">
-              {labels.baseCost}: <strong>{service.currency} {service.baseCost}</strong>
+              {labels.baseCost}: <strong>{formatPrice(service.baseCost)}</strong>
             </p>
           </div>
         ))}

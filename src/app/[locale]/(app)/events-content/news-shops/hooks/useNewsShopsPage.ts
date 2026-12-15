@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useScopeProjectId } from "@/src/components/ProjectScope";
 import { useApiMutation } from "@/src/hooks/useApiMutation";
 import { useApiQuery } from "@/src/hooks/useApiQuery";
+import { useProjectOptions } from "@/src/hooks/useProjectOptions";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
 import {
   createNews,
@@ -13,7 +15,6 @@ import {
   type NewsArticle,
   type NewsFilter,
 } from "@/src/services/newsShops";
-import { fetchProjectOptions } from "@/src/services/projects";
 import { pageAfterDelete, useContentDelete } from "../../hooks/useContentDelete";
 import type { NewsFormValues, NewsModalState } from "../types";
 import { buildNewsChanges, buildNewsInput } from "../utils";
@@ -31,11 +32,12 @@ type Options = {
  * opens, so it starts from what is saved now and its file links are fresh.
  */
 export function useNewsShopsPage({ apiBaseUrl, portalBaseUrl }: Options) {
+  const projectId = useScopeProjectId();
   const [search, setSearchValue] = useState("");
   const [page, setPage] = useState(1);
   const debouncedSearch = useDebouncedValue(search);
 
-  const filter: NewsFilter = { search: debouncedSearch, page, limit: NEWS_PAGE_SIZE };
+  const filter: NewsFilter = { search: debouncedSearch, projectId, page, limit: NEWS_PAGE_SIZE };
 
   const list = useApiQuery({
     apiBaseUrl,
@@ -56,14 +58,8 @@ export function useNewsShopsPage({ apiBaseUrl, portalBaseUrl }: Options) {
   const save = useApiMutation({ apiBaseUrl, portalBaseUrl });
   const { reset: resetSave, run: runSave } = save;
 
-  // The projects this employee can work in (GET /projects/accessible), once a form opens.
-  const projects = useApiQuery({
-    apiBaseUrl,
-    portalBaseUrl,
-    key: "active-projects",
-    enabled: modal !== null,
-    load: ({ apiBaseUrl: base, locale }) => fetchProjectOptions(base, { activeOnly: true }, locale),
-  });
+  // The active projects to pick from, once a form opens.
+  const projects = useProjectOptions({ apiBaseUrl, portalBaseUrl, activeOnly: true, enabled: modal !== null });
 
   const editingId = modal?.mode === "edit" ? modal.articleId : null;
   const article = useApiQuery({
@@ -115,7 +111,7 @@ export function useNewsShopsPage({ apiBaseUrl, portalBaseUrl }: Options) {
       const changes = buildNewsChanges(current, values);
       if (changes) {
         const saved = await runSave(async ({ apiBaseUrl: base, locale }) => {
-          await updateNews(base, current.id, changes, locale);
+          await updateNews(base, current.id, current.project.id, changes, locale);
           return true;
         });
         if (!saved) return false;

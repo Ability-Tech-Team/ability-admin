@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  addServiceRequestComment,
+  changeServiceRequestStatus,
   ServiceRequestsAnswerError,
   TICKET_STATUS,
   changeStatusBody,
@@ -184,7 +186,7 @@ describe("serviceRequestFiltersQuery", () => {
       search: "",
       is_exact: undefined,
       status_id: undefined,
-      project_id: undefined,
+      project_id: 1,
     });
   });
 
@@ -211,7 +213,7 @@ describe("fetchServiceRequests", () => {
       vi.unstubAllGlobals();
     }
     expect(fetchImpl).toHaveBeenCalledWith(
-      "https://api.test/admin/orders/tickets?search=ac&status_id=1&page=2&limit=10",
+      "https://api.test/admin/orders/tickets?search=ac&status_id=1&project_id=1&page=2&limit=10",
       expect.objectContaining({ method: "GET" }),
     );
   });
@@ -326,5 +328,28 @@ describe("createServiceRequest", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("service request actions", () => {
+  it("name the list's project, which the request is in", async () => {
+    const fetchImpl = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+      async () =>
+        new Response(JSON.stringify({ result: { message: "OK" }, success: true, statusCode: 200 }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchImpl);
+    try {
+      await addServiceRequestComment("https://api.test/admin", 31, 2, " On my way ", "en");
+      await changeServiceRequestStatus("https://api.test/admin", 31, 2, TICKET_STATUS.rejected, " Duplicate ", "en");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(fetchImpl.mock.calls.map(([url, init]) => [url, init?.body])).toEqual([
+      ["https://api.test/admin/orders/tickets/31/comments", JSON.stringify({ project_id: 2, comment: "On my way" })],
+      [
+        "https://api.test/admin/orders/tickets/31/change-status",
+        JSON.stringify({ project_id: 2, status_id: TICKET_STATUS.rejected, reject_reason: "Duplicate" }),
+      ],
+    ]);
   });
 });

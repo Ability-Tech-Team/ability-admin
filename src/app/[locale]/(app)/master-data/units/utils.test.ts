@@ -69,38 +69,36 @@ describe("addUnitProjectChoice", () => {
     { id: 2, name: "Marina Heights", active: true },
     { id: 5, name: "Old Town", active: false },
   ];
-  const session = { id: 9, name: "My Project" };
+  const all = { data: projects, ownProject: null, failure: null };
 
   it("lets the Super Admin pick an active project, starting on the list's filter", () => {
-    expect(addUnitProjectChoice({ data: projects, failure: null }, session, 2)).toEqual({
+    expect(addUnitProjectChoice(all, 2)).toEqual({
       projects: { options: [{ id: 2, name: "Marina Heights" }], locked: false, unavailable: false },
       initialProjectId: "2",
     });
     // An inactive project, or none, as the filter starts without a choice.
-    expect(addUnitProjectChoice({ data: projects, failure: null }, session, 5).initialProjectId).toBe("");
-    expect(addUnitProjectChoice({ data: projects, failure: null }, session, undefined).initialProjectId).toBe("");
+    expect(addUnitProjectChoice(all, 5).initialProjectId).toBe("");
+    expect(addUnitProjectChoice(all, undefined).initialProjectId).toBe("");
   });
 
-  it("saves anyone else to the sign-in project", () => {
-    expect(addUnitProjectChoice({ data: null, failure: { reason: "forbidden" } }, session, undefined)).toEqual({
+  it("saves anyone else to the project they signed in to", () => {
+    const own = { id: 9, name: "My Project", active: true };
+    expect(addUnitProjectChoice({ data: [own], ownProject: own, failure: null }, undefined)).toEqual({
       projects: { options: [{ id: 9, name: "My Project" }], locked: true, unavailable: false },
       initialProjectId: "9",
-    });
-    expect(
-      addUnitProjectChoice({ data: null, failure: { reason: "forbidden" } }, { id: 9, name: null }, undefined).projects.options,
-    ).toEqual([{ id: 9, name: "#9" }]);
-    expect(addUnitProjectChoice({ data: null, failure: { reason: "forbidden" } }, null, undefined)).toEqual({
-      projects: { options: null, locked: true, unavailable: true },
-      initialProjectId: "",
     });
   });
 
   it("offers nothing while loading, and says so when the list failed", () => {
-    expect(addUnitProjectChoice({ data: null, failure: null }, session, 2).projects).toEqual({
+    expect(addUnitProjectChoice({ data: null, ownProject: null, failure: null }, 2).projects).toEqual({
       options: null,
       locked: false,
       unavailable: false,
     });
-    expect(addUnitProjectChoice({ data: null, failure: { reason: "unreachable" } }, session, 2).projects.unavailable).toBe(true);
+    expect(addUnitProjectChoice({ data: null, ownProject: null, failure: { reason: "forbidden" } }, 2).projects).toEqual({
+      options: null,
+      locked: false,
+      unavailable: true,
+    });
   });
 });

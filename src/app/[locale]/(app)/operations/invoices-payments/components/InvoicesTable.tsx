@@ -1,12 +1,7 @@
 "use client";
 
-import { useId } from "react";
 import { useTranslations } from "next-intl";
-import {
-  canRecordPayment,
-  invoiceStatusKey,
-  type Invoice,
-} from "@/src/services/invoices";
+import { canRecordPayment, type Invoice } from "@/src/services/invoices";
 import { formatAmount, initials, statusLook } from "../utils";
 
 type Props = {
@@ -14,6 +9,12 @@ type Props = {
   invoices: Invoice[] | null;
   /** True while a page loads; the previous rows stay, dimmed. */
   loading: boolean;
+  statusLabel: (invoice: Invoice) => string;
+  onView: (invoice: Invoice) => void;
+  /** Opens the print window, where the invoice can be saved as a PDF. */
+  onDownload: (invoice: Invoice) => void;
+  /** Disables "Download" while an invoice loads to be printed. */
+  downloadPending: boolean;
   onRecordPayment: (invoice: Invoice) => void;
   /** Disables "Mark paid" while a payment is being saved. */
   paymentPending: boolean;
@@ -32,27 +33,27 @@ const avatarColors = [
 const headerCell =
   "px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]";
 
-const unavailableAction =
-  "text-[11px] rounded px-1.5 py-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50";
+const rowAction =
+  "text-[11px] rounded px-1.5 py-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400";
 
-export default function InvoicesTable({ invoices, loading, onRecordPayment, paymentPending, footer }: Props) {
+export default function InvoicesTable({
+  invoices,
+  loading,
+  statusLabel,
+  onView,
+  onDownload,
+  downloadPending,
+  onRecordPayment,
+  paymentPending,
+  footer,
+}: Props) {
   const t = useTranslations("Operations");
   const tScreen = useTranslations("InvoicesScreen");
-  const unavailableId = useId();
-
-  function statusLabel(invoice: Invoice): string {
-    if (invoice.statusName) return invoice.statusName;
-    const key = invoiceStatusKey(invoice.statusId);
-    return key ? tScreen(`statuses.${key}`) : "—";
-  }
 
   const columns = 9;
 
   return (
     <div className="overflow-hidden rounded-xl bg-white shadow-sm mx-5">
-      <span id={unavailableId} className="sr-only">
-        {tScreen("notAvailable")}
-      </span>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[960px] table-fixed" aria-busy={loading}>
           <colgroup>
@@ -167,16 +168,13 @@ export default function InvoicesTable({ invoices, loading, onRecordPayment, paym
                   {/* Actions */}
                   <td className="px-4 py-2.5">
                     <div className="flex flex-wrap items-center gap-3">
-                      <span title={tScreen("notAvailable")}>
-                        <button
-                          type="button"
-                          disabled
-                          aria-describedby={unavailableId}
-                          className={`${unavailableAction} text-blue-600`}
-                        >
-                          {t("invoice.actions.view")}
-                        </button>
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onView(row)}
+                        className={`${rowAction} text-blue-600 hover:text-blue-700`}
+                      >
+                        {t("invoice.actions.view")}
+                      </button>
                       {payable && (
                         <button
                           type="button"
@@ -187,16 +185,15 @@ export default function InvoicesTable({ invoices, loading, onRecordPayment, paym
                           {t("invoice.actions.markPaid")}
                         </button>
                       )}
-                      <span title={tScreen("notAvailable")}>
-                        <button
-                          type="button"
-                          disabled
-                          aria-describedby={unavailableId}
-                          className={`${unavailableAction} text-gray-500`}
-                        >
-                          {t("invoice.actions.download")}
-                        </button>
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onDownload(row)}
+                        disabled={downloadPending}
+                        title={tScreen("downloadHint")}
+                        className={`${rowAction} text-gray-500 hover:text-gray-700`}
+                      >
+                        {t("invoice.actions.download")}
+                      </button>
                     </div>
                   </td>
                 </tr>

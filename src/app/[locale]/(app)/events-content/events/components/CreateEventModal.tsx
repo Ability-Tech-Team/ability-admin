@@ -21,6 +21,8 @@ type Props = {
   /** The event being edited, or null for a new one. */
   event: CommunityEvent | null;
   projectOptions: { value: string; label: string }[];
+  /** The only project a user who can't pick one saves to; null for the Super Admin. */
+  ownProjectId: string | null;
   pending: boolean;
   failure: ApiFailure | null;
   onClose: () => void;
@@ -39,17 +41,19 @@ const ERROR_KEYS: Record<EventFormError, string> = {
   imageTooLarge: "EventsScreen.errors.imageTooLarge",
 };
 
-export default function CreateEventModal({ event, projectOptions, pending, failure, onClose, onSubmit, onDelete }: Props) {
+export default function CreateEventModal({ event, projectOptions, ownProjectId, pending, failure, onClose, onSubmit, onDelete }: Props) {
   const t = useTranslations("EventsContent.createModal");
   const tScreen = useTranslations("EventsScreen");
   const tDelete = useTranslations("EventsContent.deleteDialog");
   const tAll = useTranslations();
   const locale = useLocale();
   const imageId = useId();
-  const [form, setForm] = useState<EventFormValues>(() =>
+  const [typed, setForm] = useState<EventFormValues>(() =>
     event ? eventToForm(event, locale) : emptyEventForm(),
   );
   const [errors, setErrors] = useState<EventFormErrors>({});
+  // "" is All Projects, which only the Super Admin may add an event to.
+  const form = event || typed.project ? typed : { ...typed, project: ownProjectId ?? "" };
 
   // The event's own project, even when the project list couldn't load.
   const options =
@@ -187,12 +191,15 @@ export default function CreateEventModal({ event, projectOptions, pending, failu
           </FormField>
           <FormField label={t("project")}>
             <SelectWrapper>
+              {/* A saved event stays in its project: the API has no move. */}
               <select
                 value={form.project}
                 onChange={(e) => update("project", e.target.value)}
-                className="h-9 w-full appearance-none rounded-lg border border-gray-200 ps-3 pe-10 text-[11px] text-gray-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
+                disabled={event !== null}
+                title={event !== null ? tAll("UnitsScreen.notAvailableYet") : undefined}
+                className="h-9 w-full appearance-none rounded-lg border border-gray-200 ps-3 pe-10 text-[11px] text-gray-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <option value="">{t("allProjects")}</option>
+                {(!ownProjectId || event?.projectId === ALL_PROJECTS_ID) && <option value="">{t("allProjects")}</option>}
                 {options.map((opt) => (
                   <option key={opt.value} value={opt.value}>{opt.label}</option>
                 ))}

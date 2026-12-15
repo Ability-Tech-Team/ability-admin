@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useScopeProjectId } from "@/src/components/ProjectScope";
 import { useApiMutation } from "@/src/hooks/useApiMutation";
 import { useApiQuery } from "@/src/hooks/useApiQuery";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
@@ -26,6 +27,7 @@ type Options = {
  * owned units (`GET /projects/units`), and saving, with "save and add another".
  */
 export function useAddFamilyMember({ apiBaseUrl, portalBaseUrl, onAdded }: Options) {
+  const projectId = useScopeProjectId();
   const [values, setValues] = useState<RelativeFormValues>(emptyRelativeForm);
   const [errors, setErrors] = useState<RelativeFormErrors>({});
   const [unitQuery, setUnitQueryValue] = useState("");
@@ -39,9 +41,9 @@ export function useAddFamilyMember({ apiBaseUrl, portalBaseUrl, onAdded }: Optio
   const units = useApiQuery({
     apiBaseUrl,
     portalBaseUrl,
-    key: `owned-units|${debouncedQuery.trim()}`,
+    key: `owned-units|${projectId ?? ""}|${debouncedQuery.trim()}`,
     enabled: searching,
-    load: ({ apiBaseUrl: base, locale }) => searchOwnedUnits(base, debouncedQuery, locale),
+    load: ({ apiBaseUrl: base, locale }) => searchOwnedUnits(base, { unitNumber: debouncedQuery, projectId }, locale),
   });
 
   const set = useCallback(<K extends keyof RelativeFormValues>(field: K, value: RelativeFormValues[K]) => {

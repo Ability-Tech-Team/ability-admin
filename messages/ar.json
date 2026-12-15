@@ -43,14 +43,12 @@
   },
   "Navbar": {
     "allProjects": "كل المشاريع",
-    "unitNumber": "رقم الوحدة",
-    "customerName": "اسم العميل",
-    "mobile": "الجوال",
-    "idNumber": "رقم الهوية",
-    "searchPlaceholder_unitNumber": "أدخل رقم الوحدة",
-    "searchPlaceholder_customerName": "أدخل اسم العميل",
-    "searchPlaceholder_mobile": "أدخل رقم الجوال",
-    "searchPlaceholder_idNumber": "أدخل رقم الهوية",
+    "project": "المشروع: {name}",
+    "projectsLoading": "جارٍ تحميل المشاريع…",
+    "projectsFailed": "تعذّر تحميل المشاريع.",
+    "retry": "إعادة المحاولة",
+    "logOut": "تسجيل الخروج",
+    "loggingOut": "جارٍ تسجيل الخروج…",
     "notifications": "الإشعارات",
     "backToPortal": "العودة إلى البوابة",
     "contactSupport": "التواصل مع الدعم"
@@ -988,6 +986,40 @@
       "cancel": "إلغاء",
       "saveChanges": "حفظ التغييرات",
       "userUpdated": "تم تحديث المستخدم"
+    },
+    "loading": "جارٍ تحميل المستخدمين…",
+    "empty": "لا يوجد مستخدمون مطابقون لهذه التصفية.",
+    "noRole": "بدون دور",
+    "neverSignedIn": "لم يسجّل الدخول بعد",
+    "oneChoiceHint": "يصفّي الخادم باختيار واحد في كل مرة، لذا يُتجاهل أي مرشّح حُدّد فيه أكثر من اختيار.",
+    "notAvailableYet": "غير متاح بعد",
+    "userForm": {
+      "fullName": "الاسم الكامل",
+      "fullNamePlaceholder": "الاسم الكامل",
+      "email": "البريد الإلكتروني",
+      "emailPlaceholder": "user@ability.ae",
+      "userName": "اسم المستخدم",
+      "userNamePlaceholder": "مثال: ahmed.ali",
+      "phone": "رقم الهاتف",
+      "phonePlaceholder": "01012345678",
+      "gender": "النوع",
+      "male": "ذكر",
+      "female": "أنثى",
+      "employeeType": "نوع الموظف",
+      "role": "الدور",
+      "projectAccess": "الوصول للمشاريع",
+      "department": "القسم",
+      "position": "المسمى الوظيفي",
+      "choose": "اختر…",
+      "chooseProject": "اختر مشروعًا",
+      "chooseProjectFirst": "اختر مشروعًا أولًا",
+      "loading": "جارٍ التحميل…",
+      "missing": "مطلوب",
+      "emailInvalid": "أدخل بريدًا إلكترونيًا صحيحًا",
+      "phoneInvalidInvite": "أدخل رقم الهاتف المكوّن من 11 حرفًا",
+      "phoneInvalidEdit": "أدخل من 7 إلى 15 حرفًا",
+      "passwordMailed": "يصل إلى المستخدم بريد بكلمة مرور مؤقتة يغيّرها عند أول تسجيل دخول.",
+      "saving": "جارٍ الحفظ…"
     }
   },
   "AuditLog": {
@@ -1049,7 +1081,15 @@
       "serviceRatings": "تقييم الخدمات",
       "serviceRatingsDesc": "السماح للسكان بتقييم طلبات الخدمة المكتملة",
       "saveConfig": "حفظ الإعدادات",
-      "saved": "تم حفظ الإعدادات"
+      "saved": "تم حفظ الإعدادات",
+      "saving": "جارٍ الحفظ…",
+      "problems": {
+        "missing": "مطلوب",
+        "tooLong": "النص أطول من المسموح",
+        "invalid": "أدخل بريدًا إلكترونيًا صحيحًا",
+        "invalidPhone": "أدخل رقم هاتف: أرقام ومسافات و( ) و-، ويمكن أن يبدأ بـ +"
+      },
+      "notSet": "غير محدد"
     },
     "departments": {
       "addDepartment": "إضافة قسم",
@@ -1062,7 +1102,8 @@
       "nameAr": "اسم القسم (عربي)",
       "headLabel": "رئيس القسم",
       "save": "حفظ",
-      "cancel": "إلغاء"
+      "cancel": "إلغاء",
+      "empty": "لا توجد أقسام في هذا المشروع."
     },
     "serviceCatalog": {
       "searchPlaceholder": "بحث عن خدمات أو قسم...",
@@ -1077,11 +1118,14 @@
       "baseCostLabel": "التكلفة الأساسية (ج.م)",
       "save": "حفظ",
       "cancel": "إلغاء",
-      "added": "تمت إضافة الخدمة"
+      "added": "تمت إضافة الخدمة",
+      "active": "نشط",
+      "inactive": "غير نشط",
+      "empty": "لا توجد خدمات مطابقة."
     },
     "slotsManagement": {
       "slotConfig": "إعدادات المواعيد",
-      "slotConfigDesc": "تكوين السعة وقواعد العمل للخدمة.",
+      "slotConfigDesc": "نافذة الحجز للخدمة ومدة الفترة وعدد الحجوزات لكل فترة.",
       "department": "القسم",
       "assignedService": "الخدمة المعينة",
       "duration": "المدة (دقائق)",
@@ -1095,16 +1139,12 @@
       "buffer": "وقت الفاصل (دقائق)",
       "maxBookings": "أقصى حجوزات / موعد",
       "saveConfig": "حفظ الإعدادات",
-      "saved": "تم حفظ الإعدادات",
       "availabilityCalendar": "تقويم التوفر",
-      "open": "متاح",
-      "available": "متاح",
-      "limited": "محدود",
-      "fullyBooked": "محجوز بالكامل",
-      "unavailable": "غير متاح",
-      "selectedSlot": "الموعد المحدد",
-      "availableManpower": "القوى العاملة المتاحة",
-      "currentBookings": "الحجوزات الحالية"
+      "chooseDepartment": "اختر قسمًا",
+      "chooseService": "اختر خدمة",
+      "noServices": "لا توجد خدمات نشطة في هذا القسم",
+      "noSlots": "لم تُضبط فترات حجز لهذه الخدمة.",
+      "calendarUnavailable": "لا تُعرض إتاحة الحجز هنا بعد. يرى السكان الفترات المتاحة للخدمة في تطبيق المجتمع."
     },
     "unitTypes": {
       "addUnitType": "إضافة نوع وحدة",
@@ -1119,26 +1159,27 @@
       "rent": "الإيجار السنوي الافتراضي (ج.م)",
       "save": "حفظ",
       "cancel": "إلغاء",
-      "added": "تمت إضافة نوع الوحدة"
+      "added": "تمت إضافة نوع الوحدة",
+      "empty": "لا توجد أنواع وحدات بعد."
     },
     "slaRules": {
-      "addSlaRule": "إضافة قاعدة SLA",
-      "service": "الخدمة",
-      "priority": "الأولوية",
-      "sla": "SLA",
-      "escalationTo": "التصعيد إلى",
-      "actions": "الإجراءات",
-      "edit": "تعديل",
-      "hrs": "ساعات",
-      "serviceName": "اسم الخدمة",
-      "priorityLabel": "الأولوية",
-      "slaHours": "SLA (ساعات)",
-      "escalationLabel": "التصعيد إلى",
+      "title": "إعدادات النظام",
+      "subtitle": "مُدد الخدمة والتأخير وغيرها من إعدادات المشروع، وفق قواعد نظام إدارة العملاء.",
       "save": "حفظ",
-      "cancel": "إلغاء",
-      "added": "تمت إضافة قاعدة SLA",
-      "updated": "تم تحديث قاعدة SLA"
-    }
+      "saving": "جارٍ الحفظ…",
+      "saved": "تم حفظ الإعدادات",
+      "loading": "جارٍ تحميل الإعدادات…",
+      "empty": "لا توجد إعدادات لهذا المشروع بعد.",
+      "chooseProject": "اختر مشروعًا من الشريط العلوي لعرض إعداداته.",
+      "problems": {
+        "required": "مطلوب",
+        "positive": "أدخل عددًا صحيحًا أكبر من 0",
+        "notNegative": "أدخل عددًا صحيحًا، 0 أو أكثر",
+        "notInList": "اختر إحدى القيم المتاحة"
+      }
+    },
+    "loading": "جارٍ التحميل…",
+    "notAvailableYet": "غير متاح بعد"
   },
   "Support": {
     "title": "التواصل مع الدعم",
@@ -1231,7 +1272,8 @@
       "noComments": "لا توجد تعليقات بعد.",
       "statusFinal": "لم يعد من الممكن تغيير حالة هذا الطلب.",
       "chooseStatus": "اختر حالة جديدة",
-      "updateStatus": "تحديث الحالة"
+      "updateStatus": "تحديث الحالة",
+      "chooseProject": "اختر مشروعًا من عوامل التصفية أو الشريط العلوي لإضافة تعليق أو تغيير الحالة."
     },
     "create": {
       "title": "طلب خدمة جديد",
@@ -1287,6 +1329,36 @@
     "updateStatus": "تحديث الحالة"
   },
   "InvoicesScreen": {
+    "downloadHint": "يفتح نافذة الطباعة: اختر الحفظ بصيغة PDF لتنزيلها",
+    "detail": {
+      "title": "فاتورة",
+      "close": "إغلاق",
+      "loading": "جارٍ تحميل الفاتورة…",
+      "status": "الحالة",
+      "customer": "العميل",
+      "unit": "الوحدة",
+      "type": "نوع الفاتورة",
+      "date": "تاريخ الفاتورة",
+      "createdBy": "أنشأها",
+      "createdAt": "تاريخ الإنشاء",
+      "serviceRequest": "طلب الخدمة",
+      "requester": "مقدم الطلب",
+      "paid": "المدفوع",
+      "due": "المبلغ المستحق",
+      "refunded": "المسترد",
+      "notes": "ملاحظات",
+      "voidReason": "سبب الإلغاء",
+      "refundReason": "سبب الاسترداد",
+      "services": "الخدمات",
+      "service": "الخدمة",
+      "quantity": "الكمية",
+      "price": "السعر",
+      "total": "الإجمالي",
+      "payments": "المدفوعات",
+      "noPayments": "لا توجد مدفوعات بعد.",
+      "history": "السجل",
+      "noHistory": "لا يوجد سجل بعد."
+    },
     "notAvailable": "غير متاح بعد",
     "allStatuses": "كل الحالات",
     "allProjects": "كل المشروعات",
@@ -1537,6 +1609,9 @@
     "saving": "جارٍ الحفظ…",
     "close": "إغلاق",
     "customerSaved": "تم حفظ العميل. يمكنك إضافة العميل التالي.",
+    "attachmentNotUploaded": "حُفظت بيانات العميل، لكن لم يُرفع المرفق.",
+    "attachmentRetryInEdit": "أرفقه مرة أخرى من تعديل العميل.",
+    "attachmentRetrySave": "احفظ مرة أخرى لإعادة المحاولة.",
     "fields": {
       "customerType": "نوع العميل",
       "maritalStatus": "الحالة الاجتماعية",

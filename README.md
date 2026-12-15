@@ -4,11 +4,16 @@ Community Admin is Ability-Tech's administration product for the community
 mobile app. Client organizations buy it separately from, or together with,
 Ability CRM. Users sign in on Ability Portal through the portal backend, and
 this app opens only when the sign-in lists `community-admin` for the user. Its
-dashboard, master-data, operations, and notifications screens show sample data
-for now. Its API is the backend's `community-admin` service
-(`../ability-crm-api/apps/community-admin`, prefix `/admin`), which no screen
-calls yet. Mobile resident and guest access is separate and not part of this
-sign-in.
+dashboard, master data, operations, notifications, content, Users, and Settings
+load through the backend's `community-admin` service
+(`../ability-crm-api/apps/community-admin`, prefix `/admin`). Roles & Permissions,
+Audit Log, and Notification Templates still use sample data. Mobile resident
+and guest access is separate and not part of this sign-in.
+
+The Users and App Configuration routes, and saving SLA Rules, require the
+backend team's users/settings update (included in backend `main` at `71fc020`).
+See [the hamada review](docs/reviews/hamada-2026-12-15.md) for the integration,
+review fixes, checks, and remaining deployment dependency.
 
 Read `../AGENTS.md` (shared project instructions) and `../docs/MIGRATION.md`
 (recorded state, decisions, and the Community Admin tracker) before working
@@ -56,6 +61,10 @@ from `CRM/` starts all three apps (see `../README.md`).
   all receive it, so local runs need no CORS entry.
 - **Same-origin only:** a request from another site (by `Sec-Fetch-Site`)
   doesn't match the rewrite and gets a 404.
+- **Signing out:** `auth/` calls use a development-only route handler, which
+  removes the backend cookie's `Domain` so the browser clears `access_token`
+  on `localhost`. It preserves the cookie's other attributes. This is adapted
+  from Ability CRM's existing development auth proxy; each app owns its copy.
 - **Builds:** `next build` and the container have no rewrites; deployed, the
   browser calls the backend directly.
 - **Browsers:** checked in Edge. Safari may refuse the backend's `Secure`
@@ -73,10 +82,10 @@ Both are server-only and read at runtime. Without it, signed-out visits get
 
 The sign-in itself comes from the Portal's `ability_portal_session` cookie
 (the portal backend's answer), on the same host locally and on the shared
-parent domain when deployed. Until this app has its API client, that cookie
-listing `community-admin` is its only access check.
+parent domain when deployed. The cookie controls the product's display;
+business API calls also require the backend's `access_token` cookie.
 
-For the API client the team builds: `readApiBaseUrl()` (`src/lib/session.ts`,
+For the API client: `readApiBaseUrl()` (`src/lib/session.ts`,
 server-only) returns the sign-in's API address once `API_ALLOWED_URLS` lists
 it, and `browserApiBaseUrl()` (`src/lib/devApiProxy.ts`) turns it into the
 address the browser calls: the local proxy under `npm run dev`, the API

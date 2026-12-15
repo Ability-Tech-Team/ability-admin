@@ -133,6 +133,7 @@ describe("newsProjectChoices", () => {
 
   it("offers All Projects and the employee's projects", () => {
     expect(newsProjectChoices(own, "All Projects", null)).toEqual([{ value: "1", label: "All Projects" }, ...own]);
+    expect(newsProjectChoices(own, null, null)).toEqual(own);
   });
 
   it("keeps the article's own project when the list doesn't offer it", () => {

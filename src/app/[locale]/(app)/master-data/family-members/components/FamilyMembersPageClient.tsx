@@ -96,7 +96,7 @@ export default function FamilyMembersPageClient({ apiBaseUrl, portalBaseUrl, lab
             pendingId={page.pendingId}
             onAccept={(request) => {
               page.action.reset();
-              void page.accept(request.id);
+              void page.accept(request);
             }}
             onReject={(request) => openAnswer("reject", request)}
             onRevert={(request) => openAnswer("revert", request)}
@@ -121,8 +121,8 @@ export default function FamilyMembersPageClient({ apiBaseUrl, portalBaseUrl, lab
           request={answering.request}
           onConfirm={(reason) =>
             answering.mode === "reject"
-              ? page.reject(answering.request.id, reason)
-              : page.revert(answering.request.id)
+              ? page.reject(answering.request, reason)
+              : page.revert(answering.request)
           }
           pending={page.action.pending}
           failure={page.action.failure}

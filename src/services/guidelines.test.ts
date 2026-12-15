@@ -93,10 +93,10 @@ describe("guidelinesQuery", () => {
     ).toEqual({ search: "pool", project_id: 3, is_published: 0, page: 2, limit: 20 });
   });
 
-  it("leaves out what isn't filtered", () => {
+  it("leaves out what isn't filtered, and asks for every project (1) without one", () => {
     expect(guidelinesQuery({ search: "", projectId: null, page: 1, limit: 20 })).toEqual({
       search: "",
-      project_id: undefined,
+      project_id: 1,
       is_published: undefined,
       page: 1,
       limit: 20,
@@ -129,12 +129,12 @@ describe("fetchGuidelineStats", () => {
       }),
     );
     vi.stubGlobal("fetch", fetchImpl);
-    await expect(fetchGuidelineStats("https://api.test/admin", "en")).resolves.toEqual({
+    await expect(fetchGuidelineStats("https://api.test/admin", 7, "en")).resolves.toEqual({
       published: 4,
       draft: 2,
     });
     expect(fetchImpl).toHaveBeenCalledWith(
-      "https://api.test/admin/content/guidelines?is_published=0&page=1&limit=1",
+      "https://api.test/admin/content/guidelines?project_id=7&is_published=0&page=1&limit=1",
       expect.anything(),
     );
   });
@@ -161,8 +161,9 @@ describe("request bodies", () => {
     });
   });
 
-  it("sends only the given fields on update", () => {
-    expect(buildGuidelineUpdateBody({ titleEn: " New ", published: false })).toEqual({
+  it("sends the guideline's own project and only the given fields on update", () => {
+    expect(buildGuidelineUpdateBody(4, { titleEn: " New ", published: false })).toEqual({
+      project_id: 4,
       en_title: "New",
       is_published: 0,
     });
@@ -205,19 +206,19 @@ describe("saves", () => {
     ).rejects.toThrow(GuidelinesAnswerError);
   });
 
-  it("PUTs and DELETEs by id", async () => {
+  it("PUTs and DELETEs by id, naming the guideline's project", async () => {
     const fetchImpl = stubFetch({ message: "Done" });
-    await updateGuideline("https://api.test/admin", 7, { published: true }, "en");
-    await deleteGuideline("https://api.test/admin", 7, "en");
+    await updateGuideline("https://api.test/admin", 7, 4, { published: true }, "en");
+    await deleteGuideline("https://api.test/admin", 7, 4, "en");
     expect(fetchImpl).toHaveBeenNthCalledWith(
       1,
       "https://api.test/admin/content/guidelines/7",
-      expect.objectContaining({ method: "PUT", body: JSON.stringify({ is_published: 1 }) }),
+      expect.objectContaining({ method: "PUT", body: JSON.stringify({ project_id: 4, is_published: 1 }) }),
     );
     expect(fetchImpl).toHaveBeenNthCalledWith(
       2,
       "https://api.test/admin/content/guidelines/7",
-      expect.objectContaining({ method: "DELETE" }),
+      expect.objectContaining({ method: "DELETE", body: JSON.stringify({ project_id: 4 }) }),
     );
   });
 });

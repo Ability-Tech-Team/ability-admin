@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiDelete, apiGet, apiPost, apiPut } from "@/src/lib/apiClient";
+import { ALL_PROJECTS_ID, readProjectId } from "@/src/lib/projectQuery";
 
 /**
  * The community phone directory (`/admin/content/phone-directory`,
@@ -27,7 +28,7 @@ function parse<S extends z.ZodType>(schema: S, result: unknown, route: string): 
 }
 
 /** `projectEnums.ALL_PROJECTS`: a contact every project's app shows. Super Admin only for writes. */
-export const ALL_PROJECTS_ID = 1;
+export { ALL_PROJECTS_ID };
 /** `CreatePhoneContactDto` limits. */
 export const PHONE_CONTACT_NAME_MAX = 100;
 /** What the app dials: an optional +, then 3-15 digits; the API drops spaces and dashes first. */
@@ -119,7 +120,7 @@ export type PhoneDirectoryFilter = {
 export function phoneDirectoryQuery({ search, projectId, published, page, limit }: PhoneDirectoryFilter) {
   return {
     search: search.trim(),
-    project_id: projectId ?? undefined,
+    project_id: readProjectId(projectId),
     is_published: published === undefined ? undefined : published ? 1 : 0,
     page,
     limit,
@@ -138,7 +139,7 @@ export async function fetchPhoneDirectory(
 }
 
 export async function fetchPhoneContact(apiBaseUrl: string, id: number, locale: string): Promise<PhoneContact> {
-  return toPhoneContact(await apiGet(apiBaseUrl, `/content/phone-directory/${id}`, {}, { locale }));
+  return toPhoneContact(await apiGet(apiBaseUrl, `/content/phone-directory/${id}`, { project_id: ALL_PROJECTS_ID }, { locale }));
 }
 
 // POST /content/phone-directory, PUT and DELETE /content/phone-directory/:id
@@ -162,10 +163,16 @@ export function buildPhoneContactBody(input: PhoneContactInput) {
   };
 }
 
-/** `UpdatePhoneContactDto` (every field optional): only what is given is sent. */
-export function buildPhoneContactUpdateBody(input: Partial<PhoneContactInput>) {
+/** What an edit changes. A contact stays in its project. */
+export type PhoneContactChanges = Partial<Omit<PhoneContactInput, "projectId">>;
+
+/**
+ * `UpdatePhoneContactDto`: the contact's own project, which the API finds it in (the Super Admin
+ * must name it), and only the fields given.
+ */
+export function buildPhoneContactUpdateBody(projectId: number, input: PhoneContactChanges) {
   return {
-    ...(input.projectId !== undefined && { project_id: input.projectId }),
+    project_id: projectId,
     ...(input.nameEn !== undefined && { en_name: input.nameEn.trim() }),
     ...(input.nameAr !== undefined && { ar_name: input.nameAr.trim() }),
     ...(input.phone !== undefined && { phone_number: normalizePhoneNumber(input.phone) }),
@@ -189,15 +196,16 @@ export async function createPhoneContact(
 export async function updatePhoneContact(
   apiBaseUrl: string,
   id: number,
-  input: Partial<PhoneContactInput>,
+  projectId: number,
+  input: PhoneContactChanges,
   locale: string,
 ): Promise<void> {
-  await apiPut(apiBaseUrl, `/content/phone-directory/${id}`, buildPhoneContactUpdateBody(input), {
+  await apiPut(apiBaseUrl, `/content/phone-directory/${id}`, buildPhoneContactUpdateBody(projectId, input), {
     locale,
   });
 }
 
-/** The API marks it deleted; it can't be brought back from this app. */
-export async function deletePhoneContact(apiBaseUrl: string, id: number, locale: string): Promise<void> {
-  await apiDelete(apiBaseUrl, `/content/phone-directory/${id}`, undefined, { locale });
+/** The API marks it deleted; it can't be brought back from this app. `projectId` is the contact's own. */
+export async function deletePhoneContact(apiBaseUrl: string, id: number, projectId: number, locale: string): Promise<void> {
+  await apiDelete(apiBaseUrl, `/content/phone-directory/${id}`, { project_id: projectId }, { locale });
 }

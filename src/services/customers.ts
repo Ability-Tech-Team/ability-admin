@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { apiDelete, apiGet, apiPost, apiPut, type ApiQuery, type DownloadRequest } from "@/src/lib/apiClient";
+import { ALL_PROJECTS_ID, readProjectId } from "@/src/lib/projectQuery";
 
 /**
  * Customers (`/admin/customers`, ability-crm-api/apps/community-admin/src/customers, answers
  * built by libs/domain/src/customers/customer-shared.service.ts), the project options the
- * customer screens filter and save with (`GET /admin/projects/accessible`), and the
+ * customer screens filter and save with (`GET /admin/projects`), a customer's files
+ * (`POST /admin/projects/units/media`), and the
  * spreadsheet imports of customers and relatives (`/admin/imports`,
  * libs/domain/src/imports). Each call resolves with the adapted answer or throws: `ApiError`
  * (src/lib/apiClient.ts) when the API refuses or can't be reached, `CustomersAnswerError` when
@@ -234,7 +236,7 @@ const searchParam: Record<CustomerSearchField, string> = {
 export function customersQuery(filters: CustomerFilters): ApiQuery {
   return {
     [searchParam[filters.searchField]]: filters.search.trim(),
-    project_id: filters.projectId,
+    project_id: readProjectId(filters.projectId),
     ownership_id: filters.ownershipId,
   };
 }
@@ -263,7 +265,7 @@ export function customersSheetRequest(filters: CustomerFilters): DownloadRequest
 // ---- GET /customers/:id
 
 export async function fetchCustomer(apiBaseUrl: string, customerId: number, locale: string): Promise<CustomerDetail> {
-  const result = await apiGet(apiBaseUrl, `/customers/${customerId}`, {}, { locale });
+  const result = await apiGet(apiBaseUrl, `/customers/${customerId}`, { project_id: ALL_PROJECTS_ID }, { locale });
   return toCustomerDetail(result);
 }
 
@@ -302,13 +304,33 @@ export async function createCustomer(
   return parse(createdSchema, result, "create customer").id;
 }
 
+/**
+ * Saves the changes. `projectId` is one of the customer's projects, which the API finds them in
+ * (the Super Admin must name one); the customer's own fields change in every project.
+ */
 export async function updateCustomer(
   apiBaseUrl: string,
   customerId: number,
+  projectId: number,
   body: UpdateCustomerBody,
   locale: string,
 ): Promise<void> {
-  await apiPut(apiBaseUrl, `/customers/${customerId}`, body, { locale });
+  await apiPut(apiBaseUrl, `/customers/${customerId}`, { ...body, project_id: projectId }, { locale });
+}
+
+/**
+ * One of the customer's projects, for `updateCustomer`: the list's project when it shows one,
+ * otherwise the first the API lists for them (`GET /customers/:id`).
+ */
+export async function customerProjectId(
+  apiBaseUrl: string,
+  customerId: number,
+  listProjectId: number | null,
+  locale: string,
+): Promise<number> {
+  if (listProjectId !== null) return listProjectId;
+  const { projects } = await fetchCustomer(apiBaseUrl, customerId, locale);
+  return projects[0].id;
 }
 
 const deletedSchema = z.object({ is_customer_deleted: z.boolean() });
@@ -327,6 +349,45 @@ export async function deleteCustomer(
 ): Promise<boolean> {
   const result = await apiDelete(apiBaseUrl, `/customers/${customerId}`, { project_id: projectId }, { locale });
   return parse(deletedSchema, result, "delete customer").is_customer_deleted;
+}
+
+// ---- POST /projects/units/media (a customer's file)
+
+/** `mediaTypeEnums.CUSTOMER`: the media a customer answer lists as `attachments`. */
+const CUSTOMER_MEDIA_TYPE_ID = 2;
+
+export type CustomerAttachmentUpload = {
+  customerId: number;
+  /** One of the customer's projects: the customer lists the file wherever the user can read that project. */
+  projectId: number;
+  /** Stored with the file, and names its folder in storage. */
+  customerName: string;
+  idNumber: string;
+  file: File;
+};
+
+const uploadedSchema = z.object({ id: z.string() });
+
+/**
+ * Attaches a file to the customer (`UploadUnitMediaDto`, libs/domain/src/units/units.service.ts
+ * `uploadUnitMedia`): any type, up to 50 MB. It then shows in the customer's `attachments`.
+ * Resolves with the file's id. The API records the upload as sent from Community Admin (request
+ * source 5), so it fails on a deployment whose `request_sources` lacks that row.
+ */
+export async function uploadCustomerAttachment(
+  apiBaseUrl: string,
+  upload: CustomerAttachmentUpload,
+  locale: string,
+): Promise<string> {
+  const form = new FormData();
+  form.append("project_id", String(upload.projectId));
+  form.append("customer_id", String(upload.customerId));
+  form.append("media_type_id", String(CUSTOMER_MEDIA_TYPE_ID));
+  form.append("customer_name", upload.customerName);
+  form.append("id_number", upload.idNumber);
+  form.append("file", upload.file);
+  const result = await apiPost(apiBaseUrl, "/projects/units/media", form, { locale });
+  return parse(uploadedSchema, result, "upload customer attachment").id;
 }
 
 // ---- POST /imports/customers | /imports/relatives, GET /imports/:id

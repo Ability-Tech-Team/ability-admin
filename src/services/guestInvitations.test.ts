@@ -94,11 +94,11 @@ describe("toGuestInvitationsPage", () => {
 });
 
 describe("guestInvitationsQuery", () => {
-  it("sends the search, exact only with a search, and the status", () => {
-    expect(buildQueryString(guestInvitationsQuery({ search: " Sara ", exact: true, status: "upcoming" }))).toBe(
-      "?search=Sara&is_exact=1&status=upcoming",
+  it("sends the search, exact only with a search, the status and the project", () => {
+    expect(buildQueryString(guestInvitationsQuery({ search: " Sara ", exact: true, status: "upcoming", projectId: 7 }))).toBe(
+      "?search=Sara&is_exact=1&status=upcoming&project_id=7",
     );
-    expect(buildQueryString(guestInvitationsQuery({ search: "", exact: true, status: null }))).toBe("");
+    expect(buildQueryString(guestInvitationsQuery({ search: "", exact: true, status: null, projectId: null }))).toBe("?project_id=1");
   });
 });
 
@@ -107,8 +107,8 @@ describe("guest invitation requests", () => {
 
   it("asks for one page", async () => {
     const fetchMock = stubFetch([{ total_count: 0, total_pages: 0, guest_invitations: [] }]);
-    await fetchGuestInvitations(BASE, { search: "", exact: false, status: "expired" }, 2, "en");
-    expect(fetchMock.mock.calls[0][0 as never]).toBe(`${BASE}/customers/guest-invitations?status=expired&page=2&limit=20`);
+    await fetchGuestInvitations(BASE, { search: "", exact: false, status: "expired", projectId: null }, 2, "en");
+    expect(fetchMock.mock.calls[0][0 as never]).toBe(`${BASE}/customers/guest-invitations?status=expired&project_id=1&page=2&limit=20`);
   });
 
   it("counts the running and upcoming invitations from one-row pages", async () => {
@@ -116,11 +116,11 @@ describe("guest invitation requests", () => {
       { total_count: 3, total_pages: 3, guest_invitations: [invitation()] },
       { total_count: 5, total_pages: 5, guest_invitations: [invitation({ status: "upcoming" })] },
     ]);
-    await expect(fetchGuestInvitationCounts(BASE, "en")).resolves.toEqual({ active: 3, upcoming: 5 });
+    await expect(fetchGuestInvitationCounts(BASE, 7, "en")).resolves.toEqual({ active: 3, upcoming: 5 });
     const urls = fetchMock.mock.calls.map((call) => call[0 as never]);
     expect(urls).toEqual([
-      `${BASE}/customers/guest-invitations?status=active&page=1&limit=1`,
-      `${BASE}/customers/guest-invitations?status=upcoming&page=1&limit=1`,
+      `${BASE}/customers/guest-invitations?status=active&project_id=7&page=1&limit=1`,
+      `${BASE}/customers/guest-invitations?status=upcoming&project_id=7&page=1&limit=1`,
     ]);
   });
 
@@ -143,13 +143,13 @@ describe("guest invitation requests", () => {
     expect(JSON.parse(String(init.body))).toEqual(body);
   });
 
-  it("revokes with is_active 0", async () => {
+  it("revokes with is_active 0, naming the invitation's project", async () => {
     const fetchMock = stubFetch([{ message: "GUEST_INVITATION_UPDATED_SUCCESSFULLY" }]);
-    await setGuestInvitationActive(BASE, 10428, false, "en");
+    await setGuestInvitationActive(BASE, 10428, 3, false, "en");
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(`${BASE}/customers/guest-invitations/10428`);
     expect(init.method).toBe("PUT");
-    expect(JSON.parse(String(init.body))).toEqual({ is_active: 0 });
+    expect(JSON.parse(String(init.body))).toEqual({ project_id: 3, is_active: 0 });
   });
 });
 
@@ -174,8 +174,8 @@ describe("guest invitation screen utils", () => {
   });
 
   it("searches residents by mobile for digits, else by name", () => {
-    expect(residentSearchFilters(" +20 100 ")).toMatchObject({ search: "+20 100", searchField: "mobile" });
-    expect(residentSearchFilters("Passant")).toMatchObject({ search: "Passant", searchField: "name" });
+    expect(residentSearchFilters(" +20 100 ", 7)).toMatchObject({ search: "+20 100", searchField: "mobile", projectId: 7 });
+    expect(residentSearchFilters("Passant", null)).toMatchObject({ search: "Passant", searchField: "name" });
   });
 
   it("offers only active units", () => {

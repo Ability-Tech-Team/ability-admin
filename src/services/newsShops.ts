@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiDelete, apiGet, apiPost, apiPut } from "@/src/lib/apiClient";
+import { ALL_PROJECTS_ID, readProjectId } from "@/src/lib/projectQuery";
 
 /**
  * News (`/admin/content/news`, ability-crm-api/apps/community-admin/src/content, answers built
@@ -102,12 +103,14 @@ export function newsDisplayDate(article: Pick<NewsArticle, "publishedAt" | "crea
 /** `GetNewsDto`: the search matches the English or Arabic title or content. */
 export type NewsFilter = {
   search: string;
+  /** One project's, with what is posted to all projects; null for every project. */
+  projectId: number | null;
   page: number;
   limit: number;
 };
 
-export function newsQuery({ search, page, limit }: NewsFilter) {
-  return { search: search.trim(), page, limit };
+export function newsQuery({ search, projectId, page, limit }: NewsFilter) {
+  return { search: search.trim(), project_id: readProjectId(projectId), page, limit };
 }
 
 export async function fetchNews(apiBaseUrl: string, filter: NewsFilter, locale: string): Promise<NewsPage> {
@@ -117,13 +120,14 @@ export async function fetchNews(apiBaseUrl: string, filter: NewsFilter, locale: 
 
 /** GET /content/news/:id, with freshly signed links to its photos and videos. */
 export async function fetchNewsArticle(apiBaseUrl: string, id: number, locale: string): Promise<NewsArticle> {
-  return toNewsArticle(await apiGet(apiBaseUrl, `/content/news/${id}`, {}, { locale }));
+  return toNewsArticle(await apiGet(apiBaseUrl, `/content/news/${id}`, { project_id: ALL_PROJECTS_ID }, { locale }));
 }
 
 // POST /content/news and PUT /content/news/:id (form-data, AttachmentsInterceptor(NEWS_MEDIA))
 
 /** `projectEnums.ALL_PROJECTS`: news every project's app shows. Super Admin only for writes. */
-export const ALL_PROJECTS_ID = 1;
+export { ALL_PROJECTS_ID };
+
 /** `CreateNewsDto`. */
 export const NEWS_TITLE_MAX = 255;
 export const NEWS_CONTENT_MAX = 20000;
@@ -144,8 +148,11 @@ export type NewsInput = {
   published: boolean;
 };
 
-/** An edit: only what changed, the new files, and the saved photos or videos to remove. */
-export type NewsChanges = Partial<NewsInput> & { newMedia: File[]; removedMediaIds: number[] };
+/**
+ * An edit: only what changed, the new files, and the saved photos or videos to remove. An
+ * article stays in its project.
+ */
+export type NewsChanges = Partial<Omit<NewsInput, "projectId">> & { newMedia: File[]; removedMediaIds: number[] };
 
 function appendNewsFields(form: FormData, input: Partial<NewsInput>) {
   if (input.projectId !== undefined) form.append("project_id", String(input.projectId));
@@ -164,10 +171,13 @@ export function buildCreateNewsForm(input: NewsInput, media: File[]): FormData {
   return form;
 }
 
-/** `UpdateNewsDto`: every field optional; the removed files go as one "3,4" list. */
-export function buildUpdateNewsForm({ newMedia, removedMediaIds, ...input }: NewsChanges): FormData {
+/**
+ * `UpdateNewsDto`: the article's own project, which the API finds it in (the Super Admin must
+ * name it), then only what changed; the removed files go as one "3,4" list.
+ */
+export function buildUpdateNewsForm(projectId: number, { newMedia, removedMediaIds, ...input }: NewsChanges): FormData {
   const form = new FormData();
-  appendNewsFields(form, input);
+  appendNewsFields(form, { ...input, projectId });
   if (removedMediaIds.length > 0) form.append("deleted_media_ids", removedMediaIds.join(","));
   for (const file of newMedia) form.append("media", file);
   return form;
@@ -189,13 +199,17 @@ export async function createNews(
 export async function updateNews(
   apiBaseUrl: string,
   id: number,
+  projectId: number,
   changes: NewsChanges,
   locale: string,
 ): Promise<void> {
-  await apiPut(apiBaseUrl, `/content/news/${id}`, buildUpdateNewsForm(changes), { locale });
+  await apiPut(apiBaseUrl, `/content/news/${id}`, buildUpdateNewsForm(projectId, changes), { locale });
 }
 
-/** DELETE /content/news/:id. The API marks it deleted; it can't be brought back from this app. */
-export async function deleteNews(apiBaseUrl: string, id: number, locale: string): Promise<void> {
-  await apiDelete(apiBaseUrl, `/content/news/${id}`, undefined, { locale });
+/**
+ * DELETE /content/news/:id. The API marks it deleted; it can't be brought back from this app.
+ * `projectId` is the article's own.
+ */
+export async function deleteNews(apiBaseUrl: string, id: number, projectId: number, locale: string): Promise<void> {
+  await apiDelete(apiBaseUrl, `/content/news/${id}`, { project_id: projectId }, { locale });
 }

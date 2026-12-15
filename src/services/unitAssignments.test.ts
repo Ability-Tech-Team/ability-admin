@@ -109,7 +109,7 @@ describe("unitAssignmentsQuery", () => {
   it("leaves unset filters out", () => {
     expect(unitAssignmentsQuery({ search: "", page: 1, limit: 20 })).toEqual({
       search: "",
-      project_id: undefined,
+      project_id: 1,
       ownership_id: undefined,
       is_active: undefined,
       page: 1,

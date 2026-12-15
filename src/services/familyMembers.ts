@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiGet, apiPost, type ApiQuery, type DownloadRequest } from "@/src/lib/apiClient";
+import { readProjectId } from "@/src/lib/projectQuery";
 
 /**
  * Family members: the owners' requests, from the community app, to add a relative to their
@@ -164,7 +165,7 @@ export type FamilyMemberFilters = {
   projectId: number | null;
 };
 
-/** The unit number matches part of the value; the owner's mobile and the relative's ID match it whole. */
+/** Each matches part of the value. */
 const searchParam: Record<FamilyMemberSearchField, string> = {
   unit: "unit_number",
   ownerMobile: "mobile_number",
@@ -175,7 +176,7 @@ export function familyMembersQuery(filters: FamilyMemberFilters): ApiQuery {
   return {
     [searchParam[filters.searchField]]: filters.search.trim(),
     request_status_id: filters.status ? REQUEST_STATUS_IDS[filters.status] : null,
-    project_id: filters.projectId,
+    project_id: readProjectId(filters.projectId),
   };
 }
 
@@ -205,16 +206,23 @@ export function familyMembersSheetRequest(filters: FamilyMemberFilters): Downloa
 }
 
 // ---- POST /customers/owner-relative-requests/:id/accept | reject | revert-accept
+// Each names the request's own project, which the API finds it in (the Super Admin must name it).
 
 /** Makes the relative a customer on the owner's unit. Only a pending request (else 400). */
-export async function acceptFamilyMember(apiBaseUrl: string, requestId: number, locale: string): Promise<void> {
-  await apiPost(apiBaseUrl, `/customers/owner-relative-requests/${requestId}/accept`, undefined, { locale });
+export async function acceptFamilyMember(
+  apiBaseUrl: string,
+  requestId: number,
+  projectId: number,
+  locale: string,
+): Promise<void> {
+  await apiPost(apiBaseUrl, `/customers/owner-relative-requests/${requestId}/accept`, { project_id: projectId }, { locale });
 }
 
 /** `RejectOwnerRelativeRequestDto`: the reason is optional and the owner is told it. */
 export async function rejectFamilyMember(
   apiBaseUrl: string,
   requestId: number,
+  projectId: number,
   reason: string,
   locale: string,
 ): Promise<void> {
@@ -222,14 +230,24 @@ export async function rejectFamilyMember(
   await apiPost(
     apiBaseUrl,
     `/customers/owner-relative-requests/${requestId}/reject`,
-    trimmed ? { reason: trimmed } : {},
+    { project_id: projectId, ...(trimmed && { reason: trimmed }) },
     { locale },
   );
 }
 
 /** Takes an approval back: the relative loses the unit and the request ends as rejected. */
-export async function revertFamilyMember(apiBaseUrl: string, requestId: number, locale: string): Promise<void> {
-  await apiPost(apiBaseUrl, `/customers/owner-relative-requests/${requestId}/revert-accept`, undefined, { locale });
+export async function revertFamilyMember(
+  apiBaseUrl: string,
+  requestId: number,
+  projectId: number,
+  locale: string,
+): Promise<void> {
+  await apiPost(
+    apiBaseUrl,
+    `/customers/owner-relative-requests/${requestId}/revert-accept`,
+    { project_id: projectId },
+    { locale },
+  );
 }
 
 // ---- POST /customers/relatives (a relative added by hand)

@@ -74,7 +74,7 @@ export default function GuestInvitationsPageClient({ apiBaseUrl, portalBaseUrl, 
         <GuestInvitationDetail
           invitation={selected}
           detail={page.detail}
-          onSetActive={(active) => page.setActive(selected.id, active)}
+          onSetActive={(active) => page.setActive(selected.id, selected.projectId, active)}
           pending={page.statusAction.pending}
           failure={page.statusAction.failure}
           onClose={() => {

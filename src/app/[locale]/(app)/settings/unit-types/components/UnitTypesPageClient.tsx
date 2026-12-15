@@ -2,39 +2,42 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { UnitType } from "@/src/services/unitTypes";
-import ToggleSwitch from "@/src/components/ToggleSwitch";
 import ModalWrapper from "@/src/components/ModalWrapper";
 import CloseButton from "@/src/components/CloseButton";
+import ApiFailureNotice from "@/src/components/ApiFailureNotice";
+import { useUnitTypesPage } from "../hooks/useUnitTypesPage";
 
 type Props = {
-  data: UnitType[];
+  /** Where the browser calls the API, or null when the sign-in names none this app trusts. */
+  apiBaseUrl: string | null;
+  /** Ability Portal, for signing in again when the session has ended. */
+  portalBaseUrl: string | null;
   labels: {
     addUnitType: string;
     unitType: string;
     arabicName: string;
     defaultAnnualRent: string;
     status: string;
-    active: string;
-    inactive: string;
     nameEn: string;
     nameAr: string;
     rent: string;
     save: string;
     cancel: string;
     added: string;
+    loading: string;
+    empty: string;
+    notAvailable: string;
   };
 };
 
-export default function UnitTypesPageClient({ data, labels }: Props) {
-  const [units, setUnits] = useState(data);
+/**
+ * The unit types, read from the API. Adding one has no admin route yet, so the button is
+ * disabled; the API keeps no default rent or status for a unit type ("—").
+ */
+export default function UnitTypesPageClient({ apiBaseUrl, portalBaseUrl, labels }: Props) {
+  const list = useUnitTypesPage({ apiBaseUrl, portalBaseUrl });
+  const units = list.data ?? [];
   const [showAdd, setShowAdd] = useState(false);
-
-  function toggleActive(id: string) {
-    setUnits((prev) =>
-      prev.map((u) => (u.id === id ? { ...u, active: !u.active } : u)),
-    );
-  }
 
   return (
     <div className="mx-5 pb-8">
@@ -43,15 +46,19 @@ export default function UnitTypesPageClient({ data, labels }: Props) {
         <button
           type="button"
           onClick={() => setShowAdd(true)}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-[12px] font-semibold text-white hover:bg-blue-700 transition-colors"
+          disabled
+          title={labels.notAvailable}
+          className="rounded-lg bg-blue-600 px-4 py-2 text-[12px] font-semibold text-white hover:bg-blue-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue-600"
         >
           {labels.addUnitType}
         </button>
       </div>
 
+      {list.failure && <ApiFailureNotice failure={list.failure} onRetry={list.reload} className="mb-4" />}
+
       {/* Table */}
       <div className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
-        <table className="w-full text-start">
+        <table className={`w-full text-start ${list.loading && list.data ? "opacity-60" : ""}`} aria-busy={list.loading}>
           <thead>
             <tr className="border-b border-gray-100 bg-gray-50/60">
               <th className="px-5 py-2.5 text-start text-[10px] font-semibold uppercase tracking-wider text-gray-400">
@@ -69,6 +76,13 @@ export default function UnitTypesPageClient({ data, labels }: Props) {
             </tr>
           </thead>
           <tbody>
+            {units.length === 0 && (
+              <tr>
+                <td colSpan={4} className="px-5 py-10 text-center text-[12px] text-gray-400">
+                  {list.loading ? labels.loading : list.data ? labels.empty : "—"}
+                </td>
+              </tr>
+            )}
             {units.map((unit) => (
               <tr
                 key={unit.id}
@@ -78,26 +92,11 @@ export default function UnitTypesPageClient({ data, labels }: Props) {
                   {unit.nameEn}
                 </td>
                 <td className="px-5 py-3.5 text-[12px] text-gray-500" dir="rtl">
-                  {unit.nameAr}
+                  {unit.nameAr ?? "—"}
                 </td>
-                <td className="px-5 py-3.5 text-[12px] text-gray-700">
-                  {unit.currency} {unit.defaultAnnualRent.toLocaleString()}
-                </td>
-                <td className="px-5 py-3.5">
-                  <div className="flex items-center gap-2">
-                    <ToggleSwitch
-                      checked={unit.active}
-                      onChange={() => toggleActive(unit.id)}
-                    />
-                    <span
-                      className={`text-[11px] font-medium ${
-                        unit.active ? "text-gray-700" : "text-gray-400"
-                      }`}
-                    >
-                      {unit.active ? labels.active : labels.inactive}
-                    </span>
-                  </div>
-                </td>
+                {/* The API keeps no default rent or status for a unit type. */}
+                <td className="px-5 py-3.5 text-[12px] text-gray-300">—</td>
+                <td className="px-5 py-3.5 text-[12px] text-gray-300">—</td>
               </tr>
             ))}
           </tbody>

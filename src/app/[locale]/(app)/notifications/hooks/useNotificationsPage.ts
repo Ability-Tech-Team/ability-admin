@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useScopeProjectId } from "@/src/components/ProjectScope";
 import { useApiMutation } from "@/src/hooks/useApiMutation";
 import { useApiQuery } from "@/src/hooks/useApiQuery";
+import { useProjectOptions } from "@/src/hooks/useProjectOptions";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
-import { fetchProjectOptions } from "@/src/services/projects";
 import {
   fetchSentNotifications,
   sendNotification,
@@ -23,6 +24,7 @@ type Options = {
  * (POST /admin/notifications). Once one is sent, the first page, where it is, loads again.
  */
 export function useNotificationsPage({ apiBaseUrl, portalBaseUrl }: Options) {
+  const projectId = useScopeProjectId();
   const [search, setSearchValue] = useState("");
   const [page, setPage] = useState(1);
   const [modalOpen, setModalOpen] = useState(false);
@@ -31,8 +33,7 @@ export function useNotificationsPage({ apiBaseUrl, portalBaseUrl }: Options) {
   const { run, reset } = send;
 
   const debouncedSearch = useDebouncedValue(search);
-  // The screen has no project filter, so every project the employee can reach.
-  const filters: SentNotificationFilters = { search: debouncedSearch, projectId: null };
+  const filters: SentNotificationFilters = { search: debouncedSearch, projectId };
 
   const list = useApiQuery({
     apiBaseUrl,
@@ -42,14 +43,8 @@ export function useNotificationsPage({ apiBaseUrl, portalBaseUrl }: Options) {
   });
   const { reload } = list;
 
-  // The employee's active projects, loaded once the form opens.
-  const projects = useApiQuery({
-    apiBaseUrl,
-    portalBaseUrl,
-    key: "active-projects",
-    enabled: modalOpen,
-    load: ({ apiBaseUrl: base, locale }) => fetchProjectOptions(base, { activeOnly: true }, locale),
-  });
+  // The active projects to pick from, loaded once the form opens.
+  const projects = useProjectOptions({ apiBaseUrl, portalBaseUrl, activeOnly: true, enabled: modalOpen });
 
   const setSearch = useCallback((value: string) => {
     setSearchValue(value);

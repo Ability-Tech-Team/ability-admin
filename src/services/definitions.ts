@@ -1,14 +1,14 @@
 import { z } from "zod";
 import { apiGet } from "@/src/lib/apiClient";
+import { readProjectId } from "@/src/lib/projectQuery";
 
 /**
  * The option lists the forms and filters pick from (`/admin/definitions/...`,
  * ability-crm-api/apps/community-admin/src/definitions, answers built by the CRM's shared
- * libs/domain/src/definitions/definitions.service.ts). Read-only. `project_id` picks one project
- * the user can reach; without it the API uses the user's sign-in project (every project for the
- * super admin). Each call resolves with the adapted answer or throws: `ApiError`
- * (src/lib/apiClient.ts) when the API refuses or can't be reached, `DefinitionsAnswerError` when
- * an answer doesn't have the expected shape.
+ * libs/domain/src/definitions/definitions.service.ts). Read-only. `project_id` picks one project,
+ * or 1 every project (`readProjectId`, src/lib/projectQuery.ts). Each call resolves with the
+ * adapted answer or throws: `ApiError` (src/lib/apiClient.ts) when the API refuses or can't be
+ * reached, `DefinitionsAnswerError` when an answer doesn't have the expected shape.
  */
 
 export class DefinitionsAnswerError extends Error {
@@ -35,6 +35,10 @@ export type Dropdowns = {
   locations: DefinitionOption[];
   subProjects: DefinitionOption[];
   departments: DefinitionOption[];
+  /** A user's job title, per project. */
+  positions: DefinitionOption[];
+  /** Every project's employee types (agent, dispatcher...). */
+  employeeTypes: DefinitionOption[];
   invoiceTypes: DefinitionOption[];
   complaintTypes: ComplaintTypeOption[];
   complaintStatuses: DefinitionOption[];
@@ -101,6 +105,8 @@ export function toDropdowns(result: unknown): Dropdowns {
     locations: flattenLocations(locations.data),
     subProjects: options(answer.sub_projects, "sub_projects"),
     departments: options(answer.departments, "departments"),
+    positions: options(answer.positions, "positions"),
+    employeeTypes: options(answer.employee_types, "employee_types"),
     invoiceTypes: options(answer.invoice_types, "invoice_types"),
     complaintTypes: rows(answer.complain_types, "complain_types").map((item) => ({
       id: item.id,
@@ -114,7 +120,7 @@ export function toDropdowns(result: unknown): Dropdowns {
 
 /** GET /definitions/all-dropdowns: every list, for one project when `projectId` is given. */
 export async function fetchDropdowns(apiBaseUrl: string, projectId: number | null, locale: string): Promise<Dropdowns> {
-  const result = await apiGet(apiBaseUrl, "/definitions/all-dropdowns", { project_id: projectId ?? undefined }, { locale });
+  const result = await apiGet(apiBaseUrl, "/definitions/all-dropdowns", { project_id: readProjectId(projectId) }, { locale });
   return toDropdowns(result);
 }
 

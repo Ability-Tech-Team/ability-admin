@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiGet, apiPost, type ApiQuery } from "@/src/lib/apiClient";
+import { readProjectId } from "@/src/lib/projectQuery";
 
 /**
  * Complaints (`/admin/orders/complains...`, ability-crm-api/libs/domain/src/orders: controller,
@@ -46,19 +47,22 @@ export type ComplaintFilters = {
   /** A complaint number, or part of the customer's name. */
   search: string;
   statusId: number | null;
+  /** One project; null for every project the employee can reach. */
+  projectId: number | null;
 };
 
 /**
  * The list route has no free-text search: a number looks for that complaint
  * (`complain_id`), anything else for the customer's name (`customer_name`, contains).
  */
-export function complaintFiltersQuery({ search, statusId }: ComplaintFilters): ApiQuery {
+export function complaintFiltersQuery({ search, statusId, projectId }: ComplaintFilters): ApiQuery {
   const term = search.trim();
   const isId = /^\d{1,9}$/.test(term);
   return {
     complain_id: isId ? term : undefined,
     customer_name: term && !isId ? term : undefined,
     status_id: statusId ?? undefined,
+    project_id: readProjectId(projectId),
   };
 }
 
@@ -66,6 +70,7 @@ const name = z.string().nullish().transform((value) => value ?? null);
 
 const complaintSchema = z.object({
   id: z.number().int(),
+  project_id: z.number().int(),
   title: name,
   unit_number: z.string(),
   customer_name: z.string(),
@@ -121,6 +126,8 @@ export type ComplaintLog = {
 
 export type Complaint = {
   id: number;
+  /** Its own project, which its response and status change name. */
+  projectId: number;
   title: string | null;
   typeName: string | null;
   details: string;
@@ -143,6 +150,7 @@ export type Complaint = {
 function toComplaint(record: z.infer<typeof complaintSchema>): Complaint {
   return {
     id: record.id,
+    projectId: record.project_id,
     title: record.title,
     typeName: record.type_name,
     details: record.details,
@@ -218,24 +226,33 @@ export async function fetchComplaints(
 /** The DTO's limit for a response. */
 export const COMPLAINT_RESPONSE_MAX_LENGTH = 1000;
 
+/** `projectId` is the complaint's own, which the API finds it in (the Super Admin must name it). */
 export async function addComplaintResponse(
   apiBaseUrl: string,
   id: number,
+  projectId: number,
   response: string,
   locale: string,
 ): Promise<void> {
-  await apiPost(apiBaseUrl, `/orders/complains/${id}/response`, { response: response.trim() }, { locale });
+  await apiPost(
+    apiBaseUrl,
+    `/orders/complains/${id}/response`,
+    { project_id: projectId, response: response.trim() },
+    { locale },
+  );
 }
 
 // POST /orders/complains/:id/change-status
 
+/** `projectId` is the complaint's own, as for a response. */
 export async function changeComplaintStatus(
   apiBaseUrl: string,
   id: number,
+  projectId: number,
   statusId: number,
   locale: string,
 ): Promise<void> {
-  await apiPost(apiBaseUrl, `/orders/complains/${id}/change-status`, { status_id: statusId }, { locale });
+  await apiPost(apiBaseUrl, `/orders/complains/${id}/change-status`, { project_id: projectId, status_id: statusId }, { locale });
 }
 
 // POST /orders/complains

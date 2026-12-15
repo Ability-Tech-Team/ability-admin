@@ -41,16 +41,24 @@ export function isDevApiProxyEnabled(): boolean {
 /**
  * One rewrite per address in `API_ALLOWED_URLS`:
  * `/api/dev-proxy/admin/<n>/...` goes to the n-th address. Only configured
- * addresses are ever reached.
+ * addresses are ever reached. `auth/...` goes through the route handler in
+ * `src/app/api/dev-proxy/admin/[index]/auth/[...path]/route.ts`, which removes
+ * the backend cookie's Domain so signing out clears it on localhost.
  */
 export function devApiProxyRewrites(allowedList: string | undefined) {
   return parseAllowedBaseUrls(allowedList, ALLOWED_URL_OPTIONS).map(
     (baseUrl, index) => ({
-      source: `${DEV_API_PROXY_PATH}/${index}/:path*`,
-      destination: `${baseUrl}/:path*`,
+      source: `${DEV_API_PROXY_PATH}/${index}/:path((?!auth/).*)`,
+      destination: `${baseUrl}/:path`,
       has: SAME_ORIGIN_ONLY,
     }),
   );
+}
+
+/** The n-th configured API address, or null for an invalid index. */
+export function devApiProxyTarget(index: string, allowedList: string | undefined): string | null {
+  if (!/^\d{1,3}$/.test(index)) return null;
+  return parseAllowedBaseUrls(allowedList, ALLOWED_URL_OPTIONS)[Number(index)] ?? null;
 }
 
 /**

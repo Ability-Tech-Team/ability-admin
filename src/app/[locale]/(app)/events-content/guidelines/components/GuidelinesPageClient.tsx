@@ -38,7 +38,7 @@ export default function GuidelinesPageClient({ apiBaseUrl, portalBaseUrl, labels
   const page = useGuidelinesPage({ apiBaseUrl, portalBaseUrl });
   const { list, stats, editing, deletion } = page;
 
-  // The active projects (none for a role that can't list them); the form adds "All Projects".
+  // The active projects (only their own for a user who can't list them); the form adds "All Projects".
   const projectOptions: ProjectChoice[] = useMemo(
     () => (page.projects.data ?? []).map((project) => ({ value: String(project.id), label: project.name })),
     [page.projects.data],
@@ -53,6 +53,7 @@ export default function GuidelinesPageClient({ apiBaseUrl, portalBaseUrl, labels
       {page.modal?.mode === "create" && (
         <NewGuidelineModal
           projectOptions={projectOptions}
+          ownProjectId={page.projects.ownProject ? String(page.projects.ownProject.id) : null}
           pending={page.savePending}
           failure={page.saveFailure}
           onClose={page.closeModal}
@@ -70,8 +71,8 @@ export default function GuidelinesPageClient({ apiBaseUrl, portalBaseUrl, labels
             // The delete confirmation over the form closes first.
             if (!deletion.target) page.closeModal();
           }}
-          onDelete={() => deletion.ask({ id: editing.id, name: locale === "ar" ? editing.titleAr : editing.titleEn })}
-          onSubmit={(input) => page.submitEdit(editing.id, input)}
+          onDelete={() => deletion.ask({ id: editing.id, projectId: editing.projectId, name: locale === "ar" ? editing.titleAr : editing.titleEn })}
+          onSubmit={(input) => page.submitEdit(editing.id, editing.projectId, input)}
         />
       )}
       <DeleteContentDialog kind="guideline" deletion={deletion} />

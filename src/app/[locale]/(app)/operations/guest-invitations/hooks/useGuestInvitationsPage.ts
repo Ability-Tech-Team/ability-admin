@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useScopeProjectId } from "@/src/components/ProjectScope";
 import { useApiMutation } from "@/src/hooks/useApiMutation";
 import { useApiQuery } from "@/src/hooks/useApiQuery";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
@@ -31,6 +32,7 @@ type Options = {
  */
 export function useGuestInvitationsPage(options: Options) {
   const { apiBaseUrl, portalBaseUrl } = options;
+  const projectId = useScopeProjectId();
   const [search, setSearchValue] = useState("");
   const [exact, setExactValue] = useState(false);
   const [statusChoice, setStatusChoice] = useState<ReadonlySet<string>>(new Set());
@@ -42,6 +44,7 @@ export function useGuestInvitationsPage(options: Options) {
     search: debouncedSearch,
     exact,
     status: apiStatusOf(singleChoice(statusChoice)),
+    projectId,
   };
   const filtersKey = JSON.stringify(filters);
 
@@ -55,8 +58,8 @@ export function useGuestInvitationsPage(options: Options) {
   const counts = useApiQuery({
     apiBaseUrl,
     portalBaseUrl,
-    key: "guest-invitation-counts",
-    load: ({ apiBaseUrl, locale }) => fetchGuestInvitationCounts(apiBaseUrl, locale),
+    key: `guest-invitation-counts|${projectId ?? ""}`,
+    load: ({ apiBaseUrl, locale }) => fetchGuestInvitationCounts(apiBaseUrl, projectId, locale),
   });
 
   const detail = useApiQuery({
@@ -94,9 +97,9 @@ export function useGuestInvitationsPage(options: Options) {
 
   /** Revokes (`false`) or reactivates (`true`) the open invitation. Resolves true once saved. */
   const setActive = useCallback(
-    async (invitationId: number, active: boolean) => {
+    async (invitationId: number, projectId: number, active: boolean) => {
       const done = await runStatus(({ apiBaseUrl, locale }) =>
-        setGuestInvitationActive(apiBaseUrl, invitationId, active, locale).then(() => true),
+        setGuestInvitationActive(apiBaseUrl, invitationId, projectId, active, locale).then(() => true),
       );
       if (done) {
         reloadList();
@@ -145,10 +148,11 @@ export function useGuestInvitationsPage(options: Options) {
   };
 }
 
-/** The residents matching what was typed in the create form, for choosing who invites. */
+/** The top bar project's residents matching what was typed in the create form, for choosing who invites. */
 export function useResidentSearch(options: Options, text: string) {
+  const projectId = useScopeProjectId();
   const debounced = useDebouncedValue(text.trim());
-  const filters = residentSearchFilters(debounced);
+  const filters = residentSearchFilters(debounced, projectId);
   return useApiQuery({
     apiBaseUrl: options.apiBaseUrl,
     portalBaseUrl: options.portalBaseUrl,

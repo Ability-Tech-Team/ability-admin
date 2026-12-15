@@ -58,6 +58,7 @@ export default function ServiceRequestsPageClient({ apiBaseUrl, portalBaseUrl }:
           apiBaseUrl={apiBaseUrl}
           portalBaseUrl={portalBaseUrl}
           id={page.selectedId}
+          projectId={page.projectId}
           onChanged={page.reloadAll}
           onClose={() => page.select(null)}
         />

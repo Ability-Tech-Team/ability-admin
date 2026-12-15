@@ -2,13 +2,17 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { Department } from "@/src/services/departments";
 import ToggleSwitch from "@/src/components/ToggleSwitch";
 import ModalWrapper from "@/src/components/ModalWrapper";
 import CloseButton from "@/src/components/CloseButton";
+import ApiFailureNotice from "@/src/components/ApiFailureNotice";
+import { useDepartmentsPage } from "../hooks/useDepartmentsPage";
 
 type Props = {
-  data: Department[];
+  /** Where the browser calls the API, or null when the sign-in names none this app trusts. */
+  apiBaseUrl: string | null;
+  /** Ability Portal, for signing in again when the session has ended. */
+  portalBaseUrl: string | null;
   labels: {
     addDepartment: string;
     head: string;
@@ -21,18 +25,20 @@ type Props = {
     headLabel: string;
     save: string;
     cancel: string;
+    loading: string;
+    empty: string;
+    notAvailable: string;
   };
 };
 
-export default function DepartmentsPageClient({ data, labels }: Props) {
-  const [departments, setDepartments] = useState(data);
+/**
+ * The departments, read from the API. Adding a department and switching one on or off have no
+ * admin route yet, so those controls are disabled; the API keeps no head or staff count ("—").
+ */
+export default function DepartmentsPageClient({ apiBaseUrl, portalBaseUrl, labels }: Props) {
+  const list = useDepartmentsPage({ apiBaseUrl, portalBaseUrl });
+  const departments = list.data ?? [];
   const [showAdd, setShowAdd] = useState(false);
-
-  function toggleActive(id: string) {
-    setDepartments((prev) =>
-      prev.map((d) => (d.id === id ? { ...d, active: !d.active } : d)),
-    );
-  }
 
   return (
     <div className="mx-5 pb-8">
@@ -41,14 +47,27 @@ export default function DepartmentsPageClient({ data, labels }: Props) {
         <button
           type="button"
           onClick={() => setShowAdd(true)}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-[12px] font-semibold text-white hover:bg-blue-700 transition-colors"
+          disabled
+          title={labels.notAvailable}
+          className="rounded-lg bg-blue-600 px-4 py-2 text-[12px] font-semibold text-white hover:bg-blue-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-blue-600"
         >
           {labels.addDepartment}
         </button>
       </div>
 
+      {list.failure && <ApiFailureNotice failure={list.failure} onRetry={list.reload} className="mb-4" />}
+
+      {departments.length === 0 && (
+        <div className="py-10 text-center text-[12px] text-gray-400">
+          {list.loading ? labels.loading : list.data ? labels.empty : "—"}
+        </div>
+      )}
+
       {/* Grid */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div
+        className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${list.loading && list.data ? "opacity-60" : ""}`}
+        aria-busy={list.loading}
+      >
         {departments.map((dept) => (
           <div
             key={dept.id}
@@ -60,27 +79,33 @@ export default function DepartmentsPageClient({ data, labels }: Props) {
                 <span className="text-[13px] font-bold text-gray-900">
                   {dept.nameEn}
                 </span>
-                <span className="text-[11px] text-gray-400">{dept.nameAr}</span>
+                <span className="text-[11px] text-gray-400">{dept.nameAr ?? "—"}</span>
               </div>
               <div className="flex items-center gap-2">
-                <ToggleSwitch checked={dept.active} onChange={() => toggleActive(dept.id)} />
-                <span
-                  className={`text-[11px] font-medium ${
-                    dept.active ? "text-gray-700" : "text-gray-400"
-                  }`}
-                >
-                  {dept.active ? labels.active : labels.inactive}
-                </span>
+                {dept.active === null ? (
+                  <span className="text-[11px] text-gray-300">—</span>
+                ) : (
+                  <>
+                    <ToggleSwitch checked={dept.active} onChange={() => {}} disabled title={labels.notAvailable} />
+                    <span
+                      className={`text-[11px] font-medium ${
+                        dept.active ? "text-gray-700" : "text-gray-400"
+                      }`}
+                    >
+                      {dept.active ? labels.active : labels.inactive}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
 
-            {/* Bottom row: head + staff */}
+            {/* Bottom row: head + staff (the API keeps neither) */}
             <div className="flex items-center gap-4 text-[12px] text-gray-600">
               <span>
-                {labels.head}: <strong>{dept.head}</strong>
+                {labels.head}: <strong>—</strong>
               </span>
               <span>
-                {labels.staff}: <strong>{dept.staff}</strong>
+                {labels.staff}: <strong>—</strong>
               </span>
             </div>
           </div>

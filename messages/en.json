@@ -43,14 +43,12 @@
   },
   "Navbar": {
     "allProjects": "All Projects",
-    "unitNumber": "Unit Number",
-    "customerName": "Customer Name",
-    "mobile": "Mobile",
-    "idNumber": "ID Number",
-    "searchPlaceholder_unitNumber": "Enter unit number",
-    "searchPlaceholder_customerName": "Enter customer name",
-    "searchPlaceholder_mobile": "Enter mobile number",
-    "searchPlaceholder_idNumber": "Enter ID number",
+    "project": "Project: {name}",
+    "projectsLoading": "Loading projects…",
+    "projectsFailed": "The projects couldn't be loaded.",
+    "retry": "Try again",
+    "logOut": "Log out",
+    "loggingOut": "Logging out…",
     "notifications": "Notifications",
     "backToPortal": "Back to Ability Portal",
     "contactSupport": "Contact support"
@@ -988,6 +986,40 @@
       "cancel": "Cancel",
       "saveChanges": "Save Changes",
       "userUpdated": "User updated"
+    },
+    "loading": "Loading users…",
+    "empty": "No users match these filters.",
+    "noRole": "No role",
+    "neverSignedIn": "Never",
+    "oneChoiceHint": "The server filters by one choice at a time, so a filter with several ticked is ignored.",
+    "notAvailableYet": "Not available yet",
+    "userForm": {
+      "fullName": "Full Name",
+      "fullNamePlaceholder": "Full Name",
+      "email": "Email",
+      "emailPlaceholder": "user@ability.ae",
+      "userName": "Username",
+      "userNamePlaceholder": "e.g. ahmed.ali",
+      "phone": "Phone Number",
+      "phonePlaceholder": "01012345678",
+      "gender": "Gender",
+      "male": "Male",
+      "female": "Female",
+      "employeeType": "Employee Type",
+      "role": "Role",
+      "projectAccess": "Project Access",
+      "department": "Department",
+      "position": "Position",
+      "choose": "Select…",
+      "chooseProject": "Choose a project",
+      "chooseProjectFirst": "Choose a project first",
+      "loading": "Loading…",
+      "missing": "Required",
+      "emailInvalid": "Enter a valid email address",
+      "phoneInvalidInvite": "Enter the 11-character phone number",
+      "phoneInvalidEdit": "Enter 7 to 15 characters",
+      "passwordMailed": "The user gets an email with a temporary password, which they replace when they first sign in.",
+      "saving": "Saving…"
     }
   },
   "AuditLog": {
@@ -1049,7 +1081,15 @@
       "serviceRatings": "Service Ratings",
       "serviceRatingsDesc": "Allow residents to rate completed service requests",
       "saveConfig": "Save Configuration",
-      "saved": "Settings saved"
+      "saved": "Settings saved",
+      "saving": "Saving…",
+      "problems": {
+        "missing": "Required",
+        "tooLong": "Too long",
+        "invalid": "Enter a valid email address",
+        "invalidPhone": "Enter a phone number: digits, spaces, ( ) and -, with an optional leading +"
+      },
+      "notSet": "Not set"
     },
     "departments": {
       "addDepartment": "Add Department",
@@ -1062,7 +1102,8 @@
       "nameAr": "Department Name (Arabic)",
       "headLabel": "Department Head",
       "save": "Save",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "empty": "No departments in this project."
     },
     "serviceCatalog": {
       "searchPlaceholder": "Search services or department...",
@@ -1077,11 +1118,14 @@
       "baseCostLabel": "Base Cost (EGP)",
       "save": "Save",
       "cancel": "Cancel",
-      "added": "Service added"
+      "added": "Service added",
+      "active": "Active",
+      "inactive": "Inactive",
+      "empty": "No services match."
     },
     "slotsManagement": {
       "slotConfig": "Slot Configuration",
-      "slotConfigDesc": "Configure capacity and working rules for a service.",
+      "slotConfigDesc": "A service's booking window, slot length and bookings per slot.",
       "department": "Department",
       "assignedService": "Assigned Service",
       "duration": "Duration (minutes)",
@@ -1095,16 +1139,12 @@
       "buffer": "Buffer (minutes)",
       "maxBookings": "Max Bookings / Slot",
       "saveConfig": "Save Configuration",
-      "saved": "Configuration saved",
       "availabilityCalendar": "Availability Calendar",
-      "open": "open",
-      "available": "Available",
-      "limited": "Limited",
-      "fullyBooked": "Fully Booked",
-      "unavailable": "Unavailable",
-      "selectedSlot": "Selected slot",
-      "availableManpower": "Available manpower",
-      "currentBookings": "Current bookings"
+      "chooseDepartment": "Choose a department",
+      "chooseService": "Choose a service",
+      "noServices": "No active services in this department",
+      "noSlots": "This service has no booking slots set up.",
+      "calendarUnavailable": "Booking availability isn't shown here yet. Residents see a service's open slots in the community app."
     },
     "unitTypes": {
       "addUnitType": "Add Unit Type",
@@ -1119,26 +1159,27 @@
       "rent": "Default Annual Rent (EGP)",
       "save": "Save",
       "cancel": "Cancel",
-      "added": "Unit type added"
+      "added": "Unit type added",
+      "empty": "No unit types yet."
     },
     "slaRules": {
-      "addSlaRule": "Add SLA Rule",
-      "service": "Service",
-      "priority": "Priority",
-      "sla": "SLA",
-      "escalationTo": "Escalation To",
-      "actions": "Actions",
-      "edit": "Edit",
-      "hrs": "hrs",
-      "serviceName": "Service Name",
-      "priorityLabel": "Priority",
-      "slaHours": "SLA (hours)",
-      "escalationLabel": "Escalation To",
+      "title": "System Configuration",
+      "subtitle": "The project's SLAs, delays and other settings. Times and durations follow the CRM's rules.",
       "save": "Save",
-      "cancel": "Cancel",
-      "added": "SLA rule added",
-      "updated": "SLA rule updated"
-    }
+      "saving": "Saving…",
+      "saved": "Settings saved",
+      "loading": "Loading settings…",
+      "empty": "This project has no settings yet.",
+      "chooseProject": "Choose a project in the top bar to see its settings.",
+      "problems": {
+        "required": "Required",
+        "positive": "Enter a whole number above 0",
+        "notNegative": "Enter a whole number, 0 or more",
+        "notInList": "Choose one of the listed values"
+      }
+    },
+    "loading": "Loading…",
+    "notAvailableYet": "Not available yet"
   },
   "Support": {
     "title": "Contact support",
@@ -1231,7 +1272,8 @@
       "noComments": "No comments yet.",
       "statusFinal": "This request's status can't change any more.",
       "chooseStatus": "Choose a new status",
-      "updateStatus": "Update status"
+      "updateStatus": "Update status",
+      "chooseProject": "Choose a project in the filters or the top bar to comment or change the status."
     },
     "create": {
       "title": "New Service Request",
@@ -1287,6 +1329,36 @@
     "updateStatus": "Update status"
   },
   "InvoicesScreen": {
+    "downloadHint": "Opens the print window: choose Save as PDF to download it",
+    "detail": {
+      "title": "Invoice",
+      "close": "Close",
+      "loading": "Loading the invoice…",
+      "status": "Status",
+      "customer": "Customer",
+      "unit": "Unit",
+      "type": "Invoice type",
+      "date": "Invoice date",
+      "createdBy": "Created by",
+      "createdAt": "Created",
+      "serviceRequest": "Service request",
+      "requester": "Requested by",
+      "paid": "Paid",
+      "due": "Amount due",
+      "refunded": "Refunded",
+      "notes": "Notes",
+      "voidReason": "Void reason",
+      "refundReason": "Refund reason",
+      "services": "Services",
+      "service": "Service",
+      "quantity": "Quantity",
+      "price": "Price",
+      "total": "Total",
+      "payments": "Payments",
+      "noPayments": "No payments yet.",
+      "history": "History",
+      "noHistory": "Nothing recorded yet."
+    },
     "notAvailable": "Not available yet",
     "allStatuses": "All statuses",
     "allProjects": "All projects",
@@ -1537,6 +1609,9 @@
     "saving": "Saving…",
     "close": "Close",
     "customerSaved": "Customer saved. You can add the next one.",
+    "attachmentNotUploaded": "The customer's details are saved, but the attachment wasn't uploaded.",
+    "attachmentRetryInEdit": "Attach it again from Edit Customer.",
+    "attachmentRetrySave": "Save again to retry it.",
     "fields": {
       "customerType": "Customer type",
       "maritalStatus": "Marital status",

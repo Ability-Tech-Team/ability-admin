@@ -12,15 +12,19 @@ type Props = {
   apiBaseUrl: string | null;
   portalBaseUrl: string | null;
   id: number;
+  /** The list's project; null with every project shown. */
+  projectId: number | null;
   onChanged: () => void;
   onClose: () => void;
 };
 
-export default function ServiceRequestDetail({ apiBaseUrl, portalBaseUrl, id, onChanged, onClose }: Props) {
+export default function ServiceRequestDetail({ apiBaseUrl, portalBaseUrl, id, projectId, onChanged, onClose }: Props) {
   const t = useTranslations("Operations");
   const ts = useTranslations("ServiceRequestsScreen");
-  const detail = useServiceRequestDetail({ apiBaseUrl, portalBaseUrl, id, onChanged });
-  const { request } = detail;
+  const detail = useServiceRequestDetail({ apiBaseUrl, portalBaseUrl, id, projectId, onChanged });
+  const { request, locked } = detail;
+  // The API needs the request's project to save, and its answer doesn't say it.
+  const lockedTitle = locked ? ts("detail.chooseProject") : undefined;
 
   const [comment, setComment] = useState("");
   const [nextStatusId, setNextStatusId] = useState<number | null>(null);
@@ -142,6 +146,11 @@ export default function ServiceRequestDetail({ apiBaseUrl, portalBaseUrl, id, on
                   ))}
                 </ul>
               )}
+              {locked && (
+                <p className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                  {ts("detail.chooseProject")}
+                </p>
+              )}
               <label htmlFor="service-request-comment" className="mb-2 block text-[12px] font-semibold text-gray-900">
                 {t("detail.addComment")}
               </label>
@@ -150,7 +159,8 @@ export default function ServiceRequestDetail({ apiBaseUrl, portalBaseUrl, id, on
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
                 placeholder={t("detail.commentPlaceholder")}
-                disabled={detail.saving}
+                disabled={detail.saving || locked}
+                title={lockedTitle}
                 className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-[11px] text-gray-700 outline-none placeholder:text-gray-400 focus:border-blue-400 focus:ring-1 focus:ring-blue-400 transition-colors resize-none disabled:opacity-60"
                 rows={3}
               />
@@ -158,7 +168,8 @@ export default function ServiceRequestDetail({ apiBaseUrl, portalBaseUrl, id, on
                 <button
                   type="button"
                   onClick={submitComment}
-                  disabled={detail.saving || !comment.trim()}
+                  disabled={detail.saving || locked || !comment.trim()}
+                  title={lockedTitle}
                   className="rounded-lg bg-blue-600 px-4 py-1.5 text-[11px] font-medium text-white hover:bg-blue-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {t("detail.addComment")}
@@ -182,7 +193,8 @@ export default function ServiceRequestDetail({ apiBaseUrl, portalBaseUrl, id, on
                       id="service-request-status"
                       value={nextStatusId ?? ""}
                       onChange={(e) => setNextStatusId(optionalId(e.target.value))}
-                      disabled={detail.saving}
+                      disabled={detail.saving || locked}
+                      title={lockedTitle}
                       className="h-8 rounded-lg border border-gray-200 bg-white px-3 text-[12px] text-gray-900 outline-none hover:bg-gray-50 focus:border-blue-400 focus:ring-1 focus:ring-blue-400 transition-colors"
                     >
                       <option value="">{ts("detail.chooseStatus")}</option>
@@ -195,7 +207,8 @@ export default function ServiceRequestDetail({ apiBaseUrl, portalBaseUrl, id, on
                     <button
                       type="button"
                       onClick={submitStatus}
-                      disabled={detail.saving || !canChangeStatus}
+                      disabled={detail.saving || locked || !canChangeStatus}
+                      title={lockedTitle}
                       className="rounded-lg bg-blue-600 px-3 py-1.5 text-[11px] font-medium text-white hover:bg-blue-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {ts("detail.updateStatus")}

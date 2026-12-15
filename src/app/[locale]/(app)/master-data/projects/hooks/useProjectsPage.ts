@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useProjectScope } from "@/src/components/ProjectScope";
 import { useApiMutation } from "@/src/hooks/useApiMutation";
 import { useApiQuery } from "@/src/hooks/useApiQuery";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
 import {
   createProject,
+  fetchOneProject,
   fetchProjects,
   setProjectActive,
   updateProject,
@@ -23,10 +25,13 @@ type Options = {
 };
 
 /**
- * The projects list (search, status, paging on the API), the add and edit form, and turning a
+ * The projects list (search, status, paging on the API; only the top bar's project when one is
+ * chosen), the add and edit form, and turning a
  * project on or off. Every save reloads the list.
  */
 export function useProjectsPage({ apiBaseUrl, portalBaseUrl }: Options) {
+  const { project: scopeProject, reload: reloadScope } = useProjectScope();
+  const scopeProjectId = scopeProject?.id ?? null;
   const [search, setSearchValue] = useState("");
   const [exact, setExactValue] = useState(false);
   const [statusFilter, setStatusFilterValue] = useState<ReadonlySet<string>>(new Set());
@@ -44,8 +49,11 @@ export function useProjectsPage({ apiBaseUrl, portalBaseUrl }: Options) {
   const list = useApiQuery({
     apiBaseUrl,
     portalBaseUrl,
-    key: JSON.stringify(filter),
-    load: ({ apiBaseUrl: base, locale }) => fetchProjects(base, filter, locale),
+    key: JSON.stringify({ filter, scopeProjectId }),
+    load: ({ apiBaseUrl: base, locale }) =>
+      scopeProjectId === null
+        ? fetchProjects(base, filter, locale)
+        : fetchOneProject(base, scopeProjectId, filter, locale),
   });
 
   const setSearch = useCallback((value: string) => {
@@ -79,7 +87,12 @@ export function useProjectsPage({ apiBaseUrl, portalBaseUrl }: Options) {
   );
   const closeModal = useCallback(() => setModal(null), []);
 
-  const { reload } = list;
+  const { reload: reloadList } = list;
+  // The top bar lists the projects too.
+  const reload = useCallback(() => {
+    reloadList();
+    reloadScope();
+  }, [reloadList, reloadScope]);
   const submitCreate = useCallback(
     async (input: ProjectInput & { projectCode: string }) => {
       const saved = await runSave(({ apiBaseUrl: base, locale }) => createProject(base, input, locale));

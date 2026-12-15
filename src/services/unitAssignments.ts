@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiGet, apiPost } from "@/src/lib/apiClient";
+import { ALL_PROJECTS_ID, readProjectId } from "@/src/lib/projectQuery";
 
 /**
  * Unit assignments: one row per customer owning or renting a unit, ended ones included.
@@ -176,7 +177,7 @@ export function unitAssignmentsQuery({
   return {
     search: term,
     is_exact: term && exact ? 1 : undefined,
-    project_id: projectId,
+    project_id: readProjectId(projectId),
     ownership_id: ownershipId,
     is_active: active === undefined ? undefined : active ? 1 : 0,
     page,
@@ -204,7 +205,7 @@ export async function fetchUnitAssignment(
   id: number,
   locale: string,
 ): Promise<UnitAssignmentDetail> {
-  const result = await apiGet(apiBaseUrl, `/projects/units/assignments/${id}`, {}, { locale });
+  const result = await apiGet(apiBaseUrl, `/projects/units/assignments/${id}`, { project_id: ALL_PROJECTS_ID }, { locale });
   return toUnitAssignmentDetail(result);
 }
 

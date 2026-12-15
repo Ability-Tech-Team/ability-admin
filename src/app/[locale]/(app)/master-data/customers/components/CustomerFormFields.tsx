@@ -22,6 +22,8 @@ type Props = {
   lookups: Dropdowns | null;
   /** The edit form's saved choices by name, for a saved choice the lists no longer offer. */
   savedNames?: Partial<Record<CustomerLookupField, string | null>>;
+  /** The identity file chosen, uploaded once the customer is saved. */
+  onAttachmentChange: (file: File | null) => void;
 };
 
 const styles: Record<Variant, { label: string; input: string; file: string; grid: string }> = {
@@ -42,7 +44,7 @@ const styles: Record<Variant, { label: string; input: string; file: string; grid
 };
 
 /** The customer's fields, shared by the add and edit forms. */
-export default function CustomerFormFields({ variant, values, onChange, required, missing, disabled, projects, lookups, savedNames }: Props) {
+export default function CustomerFormFields({ variant, values, onChange, required, missing, disabled, projects, lookups, savedNames, onAttachmentChange }: Props) {
   const t = useTranslations("MasterData");
   const tc = useTranslations("CustomersScreen");
   const prefix = useId();
@@ -133,8 +135,15 @@ export default function CustomerFormFields({ variant, values, onChange, required
       {select("religionId", tc("fields.religion"))}
       <div>
         <label htmlFor={`${prefix}-attachment`} className={style.label}>{t(`${formFields}.identityAttachment`)}</label>
-        {/* The customer routes take JSON only; no admin route uploads a customer's file yet. */}
-        <input id={`${prefix}-attachment`} type="file" disabled title={tc("notAvailable")} className={style.file} />
+        {/* The API takes any file; an identity document is a scan or a photo. */}
+        <input
+          id={`${prefix}-attachment`}
+          type="file"
+          accept="image/*,application/pdf"
+          onChange={(e) => onAttachmentChange(e.target.files?.[0] ?? null)}
+          disabled={disabled}
+          className={style.file}
+        />
       </div>
     </div>
   );

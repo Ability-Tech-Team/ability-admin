@@ -8,7 +8,7 @@ import FormField from "@/src/components/FormField";
 import ModalFooter from "@/src/components/ModalFooter";
 import ApiFailureNotice from "@/src/components/ApiFailureNotice";
 import type { ApiFailure } from "@/src/lib/apiFailure";
-import type { Guideline, GuidelineInput } from "@/src/services/guidelines";
+import type { Guideline, GuidelineChanges } from "@/src/services/guidelines";
 import { useGuidelineForm } from "../hooks/useGuidelineForm";
 import type { GuidelineFormError, ProjectChoice } from "../types";
 import { buildUpdateGuidelineInput, editProjectChoices, guidelineToForm } from "../utils";
@@ -22,7 +22,7 @@ type Props = {
   /** Asks to delete the guideline. */
   onDelete: () => void;
   /** Resolves true once saved. */
-  onSubmit: (input: Partial<GuidelineInput>) => Promise<boolean>;
+  onSubmit: (input: GuidelineChanges) => Promise<boolean>;
 };
 
 const disabledClass = "disabled:cursor-not-allowed disabled:opacity-50";
@@ -102,10 +102,12 @@ export default function EditGuidelineModal({ guideline, projectOptions, pending,
           </FormField>
           <FormField label={t("project")}>
             <SelectWrapper>
+              {/* A guideline stays in its project: the API has no move. */}
               <select
                 value={form.project}
-                onChange={(e) => update("project", e.target.value)}
-                className="h-9 w-full appearance-none rounded-lg border border-gray-200 ps-3 pe-10 text-[11px] text-gray-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
+                disabled
+                title={notAvailable}
+                className={`h-9 w-full appearance-none rounded-lg border border-gray-200 ps-3 pe-10 text-[11px] text-gray-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 ${disabledClass}`}
               >
                 {choices.map((opt) => (
                   <option key={opt.value} value={opt.value}>{opt.label}</option>

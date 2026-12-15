@@ -3,7 +3,10 @@
 import { useTranslations } from "next-intl";
 import ApiFailureNotice from "@/src/components/ApiFailureNotice";
 import Pagination from "@/src/components/Pagination";
+import { invoiceStatusKey, type Invoice } from "@/src/services/invoices";
 import { useInvoicesPage } from "../hooks/useInvoicesPage";
+import InvoiceDetailPanel from "./InvoiceDetailPanel";
+import InvoicePrint from "./InvoicePrint";
 import InvoiceSummaryCards from "./InvoiceSummaryCards";
 import InvoiceToolbar from "./InvoiceToolbar";
 import GenerateInvoiceModal from "./GenerateInvoiceModal";
@@ -20,7 +23,13 @@ type Props = {
 export default function InvoicesPageClient({ apiBaseUrl, portalBaseUrl }: Props) {
   const t = useTranslations("InvoicesScreen");
   const page = useInvoicesPage({ apiBaseUrl, portalBaseUrl });
-  const { list, stats, payment, generate } = page;
+  const { list, stats, payment, generate, view, print } = page;
+
+  function statusLabel(invoice: Pick<Invoice, "statusId" | "statusName">): string {
+    if (invoice.statusName) return invoice.statusName;
+    const key = invoiceStatusKey(invoice.statusId);
+    return key ? t(`statuses.${key}`) : "—";
+  }
 
   return (
     <>
@@ -54,6 +63,8 @@ export default function InvoicesPageClient({ apiBaseUrl, portalBaseUrl }: Props)
       {page.exportFailure && (
         <ApiFailureNotice failure={page.exportFailure} className="mx-5" />
       )}
+
+      {print.failure && <ApiFailureNotice failure={print.failure} className="mx-5" />}
 
       {payment.paidInvoiceNumber && (
         <div
@@ -92,6 +103,10 @@ export default function InvoicesPageClient({ apiBaseUrl, portalBaseUrl }: Props)
       <InvoicesTable
         invoices={list.data?.invoices ?? null}
         loading={list.loading}
+        statusLabel={statusLabel}
+        onView={view.open}
+        onDownload={(invoice) => void print.start(invoice)}
+        downloadPending={print.pending}
         onRecordPayment={payment.open}
         paymentPending={payment.pending}
         footer={
@@ -106,6 +121,22 @@ export default function InvoicesPageClient({ apiBaseUrl, portalBaseUrl }: Props)
           )
         }
       />
+
+      {view.invoice && (
+        <InvoiceDetailPanel
+          invoice={view.detail ?? view.invoice}
+          detail={view.detail}
+          loading={view.loading}
+          failure={view.failure}
+          onRetry={view.reload}
+          statusLabel={statusLabel(view.detail ?? view.invoice)}
+          onClose={view.close}
+        />
+      )}
+
+      {print.invoice && (
+        <InvoicePrint invoice={print.invoice} statusLabel={statusLabel(print.invoice)} onDone={print.done} />
+      )}
 
       {payment.invoice && (
         <RecordPaymentModal

@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useScopeProjectId } from "@/src/components/ProjectScope";
 import { useApiDownload } from "@/src/hooks/useApiDownload";
 import { useApiMutation } from "@/src/hooks/useApiMutation";
 import { useApiQuery } from "@/src/hooks/useApiQuery";
+import { useProjectOptions } from "@/src/hooks/useProjectOptions";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
-import { fetchProjectOptions } from "@/src/services/projects";
 import {
   fetchUnits,
   setUnitActive,
@@ -29,9 +30,11 @@ type Options = {
  * (`useAddUnitForm`); its project choice comes from `projects` here.
  */
 export function useUnitsPage({ apiBaseUrl, portalBaseUrl }: Options) {
+  const scopeProjectId = useScopeProjectId();
   const [search, setSearchValue] = useState("");
   const [exact, setExactValue] = useState(false);
-  const [projectId, setProjectIdValue] = useState<number | undefined>(undefined);
+  const [projectChoice, setProjectIdValue] = useState<number | undefined>(undefined);
+  const projectId = scopeProjectId ?? projectChoice;
   const [statusFilter, setStatusValue] = useState<ReadonlySet<string>>(new Set());
   const [page, setPage] = useState(1);
   const unitNumber = useDebouncedValue(search);
@@ -46,12 +49,7 @@ export function useUnitsPage({ apiBaseUrl, portalBaseUrl }: Options) {
   });
 
   // Every project, inactive ones too: their units still list.
-  const projects = useApiQuery({
-    apiBaseUrl,
-    portalBaseUrl,
-    key: "projects",
-    load: ({ apiBaseUrl: base, locale }) => fetchProjectOptions(base, { activeOnly: false }, locale),
-  });
+  const projects = useProjectOptions({ apiBaseUrl, portalBaseUrl, activeOnly: false });
 
   const setSearch = useCallback((value: string) => {
     setSearchValue(value);
@@ -80,7 +78,7 @@ export function useUnitsPage({ apiBaseUrl, portalBaseUrl }: Options) {
     async (unit: Unit) => {
       setTogglingId(unit.id);
       const done = await runToggle(async ({ apiBaseUrl: base, locale }) => {
-        await setUnitActive(base, unit.id, !unit.isActive, locale);
+        await setUnitActive(base, unit.id, unit.projectId, !unit.isActive, locale);
         return true;
       });
       setTogglingId(null);

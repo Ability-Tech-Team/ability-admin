@@ -9,6 +9,7 @@ import type { ApiFailure } from "@/src/lib/apiFailure";
 import type { Dropdowns } from "@/src/services/definitions";
 import type { CustomerFormField, CustomerFormValues, Named } from "../types";
 import { CREATE_REQUIRED, emptyCustomerForm, missingFields } from "../utils";
+import AttachmentFailureNotice from "./AttachmentFailureNotice";
 import CustomerFormFields from "./CustomerFormFields";
 
 type Props = {
@@ -17,17 +18,22 @@ type Props = {
   defaultProjectId: string;
   /** The definitions lists the choice fields pick from (null while they load) and why they failed. */
   lookups: { data: Dropdowns | null; failure: ApiFailure | null; reload: () => void };
-  /** Resolves true once the customer is saved. */
-  onSave: (values: CustomerFormValues) => Promise<boolean>;
+  /** Resolves true once the customer is saved, whether or not their file then uploads. */
+  onSave: (values: CustomerFormValues, attachment: File | null) => Promise<boolean>;
   saving: boolean;
   failure: ApiFailure | null;
+  /** Why the last saved customer's file wasn't uploaded. */
+  attachmentFailure: ApiFailure | null;
   onClose: () => void;
 };
 
-export default function AddCustomerModal({ projects, defaultProjectId, lookups, onSave, saving, failure, onClose }: Props) {
+export default function AddCustomerModal({ projects, defaultProjectId, lookups, onSave, saving, failure, attachmentFailure, onClose }: Props) {
   const t = useTranslations("MasterData");
   const tc = useTranslations("CustomersScreen");
   const [values, setValues] = useState<CustomerFormValues>(() => emptyCustomerForm(defaultProjectId));
+  const [attachment, setAttachment] = useState<File | null>(null);
+  // A file field can't be cleared from code; a new key draws the fields afresh.
+  const [formKey, setFormKey] = useState(0);
   const [missing, setMissing] = useState<CustomerFormField[]>([]);
   const [saved, setSaved] = useState(false);
 
@@ -41,9 +47,12 @@ export default function AddCustomerModal({ projects, defaultProjectId, lookups, 
     const empty = missingFields(values, CREATE_REQUIRED);
     setMissing(empty);
     if (empty.length > 0) return;
-    if (!(await onSave(values))) return;
+    if (!(await onSave(values, attachment))) return;
     if (addAnother) {
-      // Keep the project: the next customer usually joins the same one.      setValues(emptyCustomerForm(values.projectId));
+      // Keep the project: the next customer usually joins the same one.
+      setValues(emptyCustomerForm(values.projectId));
+      setAttachment(null);
+      setFormKey((key) => key + 1);
       setSaved(true);
     } else {
       onClose();
@@ -68,6 +77,7 @@ export default function AddCustomerModal({ projects, defaultProjectId, lookups, 
             {/* Fields */}
             <div className="px-6 overflow-y-auto flex-1">
               <CustomerFormFields
+                key={formKey}
                 variant="add"
                 values={values}
                 onChange={change}
@@ -76,6 +86,10 @@ export default function AddCustomerModal({ projects, defaultProjectId, lookups, 
                 disabled={saving}
                 projects={projects}
                 lookups={lookups.data}
+                onAttachmentChange={(file) => {
+                  setAttachment(file);
+                  setSaved(false);
+                }}
               />
               {!projects.forbidden && projects.failure && <ApiFailureNotice failure={projects.failure} className="mt-4" />}
               {lookups.failure && <ApiFailureNotice failure={lookups.failure} onRetry={lookups.reload} className="mt-4" />}
@@ -84,6 +98,9 @@ export default function AddCustomerModal({ projects, defaultProjectId, lookups, 
                 <p role="status" className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] text-emerald-700">
                   {tc("customerSaved")}
                 </p>
+              )}
+              {saved && attachmentFailure && (
+                <AttachmentFailureNotice failure={attachmentFailure} retry="edit" className="mt-3" />
               )}
             </div>
 

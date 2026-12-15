@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import ProductAccessNotice from "@/src/components/ProductAccessNotice";
+import { ProjectScopedContent } from "@/src/components/ProjectScope";
 import { requireProductAccess } from "@/src/lib/access";
 import { readBrowserApiConfig } from "@/src/lib/apiConfig";
 import PhoneDirectoryPageClient from "./components/PhoneDirectoryPageClient";
@@ -24,15 +25,17 @@ export default async function PhoneDirectoryPage({ params }: Props) {
   const t = await getTranslations("EventsContent");
 
   return (
-    <PhoneDirectoryPageClient
-      apiBaseUrl={apiBaseUrl}
-      portalBaseUrl={portalBaseUrl}
-      labels={{
-        searchPlaceholder: t("phoneDir.searchPlaceholder"),
-        exactSearch: t("phoneDir.exactSearch"),
-        status: t("status"),
-        addLabel: t("phoneDir.addContact"),
-      }}
-    />
+    <ProjectScopedContent>
+      <PhoneDirectoryPageClient
+        apiBaseUrl={apiBaseUrl}
+        portalBaseUrl={portalBaseUrl}
+        labels={{
+          searchPlaceholder: t("phoneDir.searchPlaceholder"),
+          exactSearch: t("phoneDir.exactSearch"),
+          status: t("status"),
+          addLabel: t("phoneDir.addContact"),
+        }}
+      />
+    </ProjectScopedContent>
   );
 }

@@ -18,12 +18,10 @@ type Props = {
   apiBaseUrl: string | null;
   /** Ability Portal, for signing in again when the session has ended. */
   portalBaseUrl: string | null;
-  /** The sign-in project: where Add Unit saves if the project list is refused. */
-  sessionProject: { id: number; name: string | null } | null;
   labels: ToolbarLabels;
 };
 
-export default function UnitsPageClient({ apiBaseUrl, portalBaseUrl, sessionProject, labels }: Props) {
+export default function UnitsPageClient({ apiBaseUrl, portalBaseUrl, labels }: Props) {
   const screen = useUnitsPage({ apiBaseUrl, portalBaseUrl });
   const importFlow = useUnitImport({ apiBaseUrl, portalBaseUrl });
   const [importOpen, setImportOpen] = useState(false);
@@ -42,7 +40,7 @@ export default function UnitsPageClient({ apiBaseUrl, portalBaseUrl, sessionProj
     }
   }, [importStatus, resetImport, reloadUnits]);
 
-  const addChoice = addUnitProjectChoice(projects, sessionProject, screen.projectId);
+  const addChoice = addUnitProjectChoice(projects, screen.projectId);
   const closeAdd = useCallback(() => setAddOpen(false), []);
   const unitAdded = useCallback(() => {
     setAddOpen(false);

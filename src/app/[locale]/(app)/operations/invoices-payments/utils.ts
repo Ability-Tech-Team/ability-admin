@@ -2,6 +2,7 @@ import {
   buildCreateInvoiceBody,
   invoiceStatusIds,
   type CreateInvoiceBody,
+  type RecordedPayment,
 } from "@/src/services/invoices";
 import type { Unit } from "@/src/services/units";
 
@@ -39,6 +40,11 @@ const statusLooks: Record<number, StatusLook> = {
 /** The badge colours for an invoice status id; grey for an id this app doesn't know. */
 export function statusLook(statusId: number): StatusLook {
   return statusLooks[statusId] ?? neutral;
+}
+
+/** A payment's date, reference and who recorded it, on one line. */
+export function paymentSummary(payment: Pick<RecordedPayment, "date" | "reference" | "by">): string {
+  return [payment.date, payment.reference, payment.by].filter(Boolean).join(" · ");
 }
 
 /** Initials for the customer's avatar, or null without a name. */

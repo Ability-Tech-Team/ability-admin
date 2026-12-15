@@ -62,9 +62,9 @@ describe("eventChanges", () => {
     expect(eventChanges(event, values, false, "ar")).toEqual({ arDescription: "جديد", arLocation: "المسبح" });
   });
 
-  it("sends the project (All Projects is 1), the publishing state and a new capacity", () => {
+  it("sends the publishing state and a new capacity, never a project (an event stays in its own)", () => {
     const values = { ...eventToForm(event, "en"), project: "", capacity: "20" };
-    expect(eventChanges(event, values, true, "en")).toEqual({ projectId: 1, capacity: 20, published: true });
+    expect(eventChanges(event, values, true, "en")).toEqual({ capacity: 20, published: true });
   });
 
   it("writes both languages while they were the same, as a new event saves them", () => {

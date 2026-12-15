@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiGet, apiPost, type ApiQuery } from "@/src/lib/apiClient";
+import { readProjectId } from "@/src/lib/projectQuery";
 
 /**
  * Project notifications (ability-crm-api/apps/community-admin/src/notifications), open to any
@@ -136,7 +137,7 @@ export const SENT_NOTIFICATIONS_PAGE_SIZE = 10;
 export function sentNotificationsQuery({ search, projectId }: SentNotificationFilters): ApiQuery {
   return {
     search: search.trim().slice(0, SENT_NOTIFICATIONS_SEARCH_MAX) || undefined,
-    project_id: projectId ?? undefined,
+    project_id: readProjectId(projectId),
   };
 }
 
@@ -215,8 +216,12 @@ export async function fetchSentNotifications(
   return toSentNotificationsPage(result);
 }
 
-/** How many sends there are in every project the employee can reach (one entry asked for). */
-export async function fetchSentNotificationsCount(apiBaseUrl: string, locale: string): Promise<number> {
-  const result = await apiGet(apiBaseUrl, "/notifications", { page: 1, limit: 1 }, { locale });
+/** How many sends there are in one project, or in every project the employee can reach (one entry asked for). */
+export async function fetchSentNotificationsCount(
+  apiBaseUrl: string,
+  projectId: number | null,
+  locale: string,
+): Promise<number> {
+  const result = await apiGet(apiBaseUrl, "/notifications", { project_id: readProjectId(projectId), page: 1, limit: 1 }, { locale });
   return toSentNotificationsPage(result).totalCount;
 }

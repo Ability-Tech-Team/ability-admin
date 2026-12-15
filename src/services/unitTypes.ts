@@ -1,20 +1,49 @@
+import { z } from "zod";
+import { apiGet } from "@/src/lib/apiClient";
+import { readProjectId } from "@/src/lib/projectQuery";
+import { DefinitionsAnswerError } from "./definitions";
+
+/**
+ * Settings → Unit Types: the `unit_types` list of `GET /admin/definitions/all-dropdowns`
+ * (libs/domain/src/definitions/definitions.service.ts `getAllDropDowns`), the only admin route
+ * that lists them. Read-only: the admin API has no route to add or change one. The API reads every
+ * unit type whatever the project, and keeps no default rent or status for them.
+ */
+
 export type UnitType = {
-  id: string;
+  id: number;
   nameEn: string;
-  nameAr: string;
-  defaultAnnualRent: number;
-  currency: string;
-  active: boolean;
+  nameAr: string | null;
 };
 
-// TODO: replace with real API call
-export async function fetchUnitTypes(): Promise<UnitType[]> {
-  return [
-    { id: "1", nameEn: "Studio", nameAr: "استوديو", defaultAnnualRent: 50000, currency: "EGP", active: true },
-    { id: "2", nameEn: "1BR Apartment", nameAr: "شقة غرفة نوم", defaultAnnualRent: 75000, currency: "EGP", active: true },
-    { id: "3", nameEn: "2BR Apartment", nameAr: "شقة غرفتي نوم", defaultAnnualRent: 110000, currency: "EGP", active: true },
-    { id: "4", nameEn: "3BR Apartment", nameAr: "شقة 3 غرف نوم", defaultAnnualRent: 160000, currency: "EGP", active: true },
-    { id: "5", nameEn: "Villa 4BR", nameAr: "فيلا 4 غرف نوم", defaultAnnualRent: 280000, currency: "EGP", active: true },
-    { id: "6", nameEn: "Commercial Unit", nameAr: "وحدة تجارية", defaultAnnualRent: 120000, currency: "EGP", active: false },
-  ];
+const unitTypesSchema = z.object({
+  unit_types: z.array(
+    z.object({
+      id: z.number().int(),
+      name: z.string().nullable().optional(),
+      en_name: z.string().nullable().optional(),
+      ar_name: z.string().nullable().optional(),
+    }),
+  ),
+});
+
+export function toUnitTypes(result: unknown): UnitType[] {
+  const parsed = unitTypesSchema.safeParse(result);
+  if (!parsed.success) throw new DefinitionsAnswerError("definitions/all-dropdowns (unit_types)");
+  return parsed.data.unit_types.map((unitType) => ({
+    id: unitType.id,
+    nameEn: unitType.en_name || unitType.name || String(unitType.id),
+    nameAr: unitType.ar_name || null,
+  }));
+}
+
+/** `projectId` only satisfies the route (the Super Admin must name a project); the list is the same for every project. */
+export async function fetchUnitTypes(apiBaseUrl: string, projectId: number | null, locale: string): Promise<UnitType[]> {
+  const result = await apiGet(
+    apiBaseUrl,
+    "/definitions/all-dropdowns",
+    { project_id: readProjectId(projectId) },
+    { locale },
+  );
+  return toUnitTypes(result);
 }

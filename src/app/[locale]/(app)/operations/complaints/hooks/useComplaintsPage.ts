@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useScopeProjectId } from "@/src/components/ProjectScope";
 import { useApiMutation } from "@/src/hooks/useApiMutation";
 import { useApiQuery } from "@/src/hooks/useApiQuery";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
@@ -25,6 +26,7 @@ type Options = {
  * complaint is, loads again.
  */
 export function useComplaintsPage({ apiBaseUrl, portalBaseUrl }: Options) {
+  const projectId = useScopeProjectId();
   const [search, setSearchValue] = useState("");
   const [statusId, setStatusIdValue] = useState<number | null>(null);
   const [page, setPage] = useState(1);
@@ -32,7 +34,7 @@ export function useComplaintsPage({ apiBaseUrl, portalBaseUrl }: Options) {
   const [creating, setCreating] = useState(false);
 
   const debouncedSearch = useDebouncedValue(search);
-  const filters: ComplaintFilters = { search: debouncedSearch, statusId };
+  const filters: ComplaintFilters = { search: debouncedSearch, statusId, projectId };
 
   const list = useApiQuery({
     apiBaseUrl,
@@ -77,9 +79,9 @@ export function useComplaintsPage({ apiBaseUrl, portalBaseUrl }: Options) {
 
   /** Resolves true when the response was saved. */
   const addResponse = useCallback(
-    async (id: number, response: string) => {
+    async ({ id, projectId }: Complaint, response: string) => {
       const saved = await run(async ({ apiBaseUrl, locale }) => {
-        await addComplaintResponse(apiBaseUrl, id, response, locale);
+        await addComplaintResponse(apiBaseUrl, id, projectId, response, locale);
         return true;
       });
       if (saved) reload();
@@ -90,9 +92,9 @@ export function useComplaintsPage({ apiBaseUrl, portalBaseUrl }: Options) {
 
   /** Resolves true when the status was changed. */
   const changeStatus = useCallback(
-    async (id: number, nextStatusId: number) => {
+    async ({ id, projectId }: Complaint, nextStatusId: number) => {
       const saved = await run(async ({ apiBaseUrl, locale }) => {
-        await changeComplaintStatus(apiBaseUrl, id, nextStatusId, locale);
+        await changeComplaintStatus(apiBaseUrl, id, projectId, nextStatusId, locale);
         return true;
       });
       if (saved) reload();

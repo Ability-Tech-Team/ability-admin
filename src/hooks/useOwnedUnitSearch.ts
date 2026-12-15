@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useScopeProjectId } from "@/src/components/ProjectScope";
 import { useApiQuery } from "@/src/hooks/useApiQuery";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
 import { searchOwnedUnits, type Unit } from "@/src/services/units";
@@ -18,9 +19,11 @@ export function defaultOwnerId(unit: Unit | null): number | null {
 /**
  * Picking an owned unit and its owner by unit number (`GET /projects/units`, units with an owner
  * only), for the forms that act for a resident: New Request, New Complaint, Generate Invoice.
- * The unit carries its project, so these forms work for every role.
+ * Only the project chosen in the top bar is searched, if one is. The unit carries its project, so
+ * these forms work for every role.
  */
 export function useOwnedUnitSearch({ apiBaseUrl, portalBaseUrl }: Options) {
+  const projectId = useScopeProjectId();
   const [query, setQueryValue] = useState("");
   const [unit, setUnit] = useState<Unit | null>(null);
   const [ownerId, setOwnerId] = useState<number | null>(null);
@@ -30,9 +33,9 @@ export function useOwnedUnitSearch({ apiBaseUrl, portalBaseUrl }: Options) {
   const units = useApiQuery({
     apiBaseUrl,
     portalBaseUrl,
-    key: `owned-units|${debouncedQuery.trim()}`,
+    key: `owned-units|${projectId ?? ""}|${debouncedQuery.trim()}`,
     enabled: searching,
-    load: ({ apiBaseUrl: base, locale }) => searchOwnedUnits(base, debouncedQuery, locale),
+    load: ({ apiBaseUrl: base, locale }) => searchOwnedUnits(base, { unitNumber: debouncedQuery, projectId }, locale),
   });
 
   /** Typing again drops the chosen unit and its owner. */

@@ -171,7 +171,7 @@ describe("sentNotificationsQuery", () => {
     expect(sentNotificationsQuery({ search: "  pool ", projectId: 3 })).toEqual({ search: "pool", project_id: 3 });
     expect(sentNotificationsQuery({ search: "   ", projectId: null })).toEqual({
       search: undefined,
-      project_id: undefined,
+      project_id: 1,
     });
   });
 
@@ -208,13 +208,13 @@ describe("fetchSentNotificationsCount", () => {
     const fetchImpl = stubAnswer({ total_count: 42, total_pages: 42, notifications: [sentEntry] });
     let count: number;
     try {
-      count = await fetchSentNotificationsCount("https://api.test/admin", "en");
+      count = await fetchSentNotificationsCount("https://api.test/admin", 7, "en");
     } finally {
       vi.unstubAllGlobals();
     }
     expect(count).toBe(42);
     expect(fetchImpl).toHaveBeenCalledWith(
-      "https://api.test/admin/notifications?page=1&limit=1",
+      "https://api.test/admin/notifications?project_id=7&page=1&limit=1",
       expect.objectContaining({ method: "GET" }),
     );
   });

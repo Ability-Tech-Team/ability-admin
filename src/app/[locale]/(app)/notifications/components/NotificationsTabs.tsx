@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { useProjectScope } from "@/src/components/ProjectScope";
 import { useApiQuery } from "@/src/hooks/useApiQuery";
 import { Link, usePathname } from "@/src/i18n/navigation";
 import { formatBadge } from "@/src/lib/sideMenuCounts";
@@ -27,17 +28,20 @@ type Props = {
 };
 
 /**
- * The section's tabs. The Notifications tab counts the sends in every project the employee can
- * reach; when that can't be loaded the badge is left out, and the page itself says why.
+ * The section's tabs. The Notifications tab counts the sends in the top bar's project or
+ * projects; when that can't be loaded the badge is left out, and the page itself says why.
  */
 export default function NotificationsTabs({ apiBaseUrl, portalBaseUrl }: Props) {
   const t = useTranslations("Notifications");
   const pathname = usePathname();
+  const { project, ready } = useProjectScope();
+  const projectId = project?.id ?? null;
   const sent = useApiQuery({
     apiBaseUrl,
     portalBaseUrl,
-    key: "sent-count",
-    load: ({ apiBaseUrl: base, locale }) => fetchSentNotificationsCount(base, locale),
+    key: `sent-count|${projectId ?? ""}`,
+    enabled: ready,
+    load: ({ apiBaseUrl: base, locale }) => fetchSentNotificationsCount(base, projectId, locale),
   });
   const sentBadge = sent.failure ? null : formatBadge(sent.data ?? undefined);
 

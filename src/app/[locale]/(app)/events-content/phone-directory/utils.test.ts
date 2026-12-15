@@ -65,12 +65,12 @@ describe("buildContactChanges", () => {
     expect(buildContactChanges(contact, { ...contactToForm(contact), phone: "+971 4 345-6789" })).toBeNull();
   });
 
-  it("holds only what changed", () => {
+  it("holds only what changed, never the project (a contact stays in its own)", () => {
     expect(buildContactChanges(contact, { ...contactToForm(contact), phone: "999", status: "draft" })).toEqual({
       phone: "999",
       published: false,
     });
-    expect(buildContactChanges(contact, { ...contactToForm(contact), project: "1" })).toEqual({ projectId: 1 });
+    expect(buildContactChanges(contact, { ...contactToForm(contact), project: "1" })).toBeNull();
   });
 });
 
@@ -79,6 +79,7 @@ describe("contactProjectChoices", () => {
 
   it("offers All Projects and the employee's projects, and keeps the contact's own", () => {
     expect(contactProjectChoices(own, "All Projects", null)).toEqual([{ value: "1", label: "All Projects" }, ...own]);
+    expect(contactProjectChoices(own, null, null)).toEqual(own);
     expect(contactProjectChoices(own, "All Projects", contact)).toHaveLength(2);
     expect(contactProjectChoices(own, "All Projects", { ...contact, projectId: 9, projectName: null }).at(-1)).toEqual({
       value: "9",

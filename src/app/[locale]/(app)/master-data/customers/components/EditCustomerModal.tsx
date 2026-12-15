@@ -9,25 +9,29 @@ import type { ApiFailure } from "@/src/lib/apiFailure";
 import type { Dropdowns } from "@/src/services/definitions";
 import type { Customer, CustomerFormField, CustomerFormValues } from "../types";
 import { customerFormFrom, EDIT_REQUIRED, missingFields } from "../utils";
+import AttachmentFailureNotice from "./AttachmentFailureNotice";
 import CustomerFormFields from "./CustomerFormFields";
 
 type EditCustomerModalProps = {
   customer: Customer;
   /** The definitions lists the choice fields pick from (null while they load) and why they failed. */
   lookups: { data: Dropdowns | null; failure: ApiFailure | null; reload: () => void };
-  /** Resolves true once saved (or when nothing changed). */
-  onSave: (values: CustomerFormValues) => Promise<boolean>;
+  /** Resolves true once the changes and the chosen file are saved (or when nothing changed). */
+  onSave: (values: CustomerFormValues, attachment: File | null) => Promise<boolean>;
   saving: boolean;
   failure: ApiFailure | null;
+  /** Why the chosen file wasn't uploaded after the changes were saved. */
+  attachmentFailure: ApiFailure | null;
   onClose: () => void;
   /** Opens the delete confirmation. */
   onDelete: () => void;
 };
 
-export default function EditCustomerModal({ customer, lookups, onSave, saving, failure, onClose, onDelete }: EditCustomerModalProps) {
+export default function EditCustomerModal({ customer, lookups, onSave, saving, failure, attachmentFailure, onClose, onDelete }: EditCustomerModalProps) {
   const t = useTranslations("MasterData");
   const tc = useTranslations("CustomersScreen");
   const [values, setValues] = useState<CustomerFormValues>(() => customerFormFrom(customer));
+  const [attachment, setAttachment] = useState<File | null>(null);
   const [missing, setMissing] = useState<CustomerFormField[]>([]);
 
   function change(field: CustomerFormField, value: string) {
@@ -39,7 +43,7 @@ export default function EditCustomerModal({ customer, lookups, onSave, saving, f
     const empty = missingFields(values, EDIT_REQUIRED);
     setMissing(empty);
     if (empty.length > 0) return;
-    if (await onSave(values)) onClose();
+    if (await onSave(values, attachment)) onClose();
   }
 
   return (
@@ -74,9 +78,11 @@ export default function EditCustomerModal({ customer, lookups, onSave, saving, f
                   maritalStatusId: customer.maritalStatusName,
                   religionId: customer.religionName,
                 }}
+                onAttachmentChange={setAttachment}
               />
               {lookups.failure && <ApiFailureNotice failure={lookups.failure} onRetry={lookups.reload} className="mt-3" />}
               {failure && <ApiFailureNotice failure={failure} className="mt-3" />}
+              {attachmentFailure && <AttachmentFailureNotice failure={attachmentFailure} retry="save" className="mt-3" />}
             </div>
 
             {/* Footer */}

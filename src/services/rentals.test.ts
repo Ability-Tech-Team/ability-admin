@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildQueryString } from "@/src/lib/apiClient";
 import {
   ID_TYPE,
@@ -6,8 +6,12 @@ import {
   RentalsAnswerError,
   WALK_IN_STATUS,
   buildNewRentalForm,
+  acceptWalkInRequest,
+  checkInReservation,
   checkOutBody,
+  rejectWalkInRequest,
   reservationActions,
+  reservationProjectId,
   reservationsSheetRequest,
   reservationsQuery,
   terminateBody,
@@ -83,16 +87,16 @@ describe("reservationsQuery", () => {
     expect(reservationsQuery(filter)).toEqual({ id_number: "2980", project_id: 2, rental_status: 2 });
   });
 
-  it("leaves out an empty search and empty filters", () => {
+  it("leaves out an empty search and empty filters, and asks for every project (1) without one", () => {
     const filter = { searchField: "customer_name" as const, search: "  ", projectId: null, statusId: null };
-    expect(buildQueryString(reservationsQuery(filter))).toBe("");
+    expect(buildQueryString(reservationsQuery(filter))).toBe("?project_id=1");
   });
 
   it("builds the export link with is_excel", () => {
     const filter = { searchField: "unit_number" as const, search: "A-3", projectId: null, statusId: 1 };
     const request = reservationsSheetRequest(filter);
     expect(request.path + buildQueryString(request.query)).toBe(
-      "/rentals/reservations?unit_number=A-3&rental_status=1&is_excel=1",
+      "/rentals/reservations?unit_number=A-3&project_id=1&rental_status=1&is_excel=1",
     );
   });
 });
@@ -187,6 +191,25 @@ describe("toReservationDetail", () => {
     const broken: Partial<typeof answer> = { ...answer };
     delete broken.tenant;
     expect(() => toReservationDetail(broken)).toThrow(RentalsAnswerError);
+  });
+
+  it("gives a reservation's project to its actions: the list's, or else its detail's", async () => {
+    const fetchImpl = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+      async () =>
+        new Response(JSON.stringify({ result: answer, success: true, statusCode: 200 }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchImpl);
+    try {
+      await expect(reservationProjectId("https://api.test/admin", 7, 4, "en")).resolves.toBe(4);
+      expect(fetchImpl).not.toHaveBeenCalled();
+      await expect(reservationProjectId("https://api.test/admin", 7, null, "en")).resolves.toBe(2);
+      expect(fetchImpl).toHaveBeenCalledWith(
+        "https://api.test/admin/rentals/reservations/7?project_id=1",
+        expect.objectContaining({ method: "GET" }),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -299,6 +322,7 @@ describe("walk-in requests", () => {
         {
           id: 3,
           unitNumber: "B-12",
+          projectId: 2,
           projectName: "Marina Heights",
           tenantName: "Mohammed",
           idNumber: "29804151234567",
@@ -318,7 +342,7 @@ describe("walk-in requests", () => {
   it("never sends a mobile number search, which the DTO doesn't declare", () => {
     expect(
       walkInQuery({ searchField: "mobile_number", search: "010", projectId: null, statusId: 1, sourceId: 3 }),
-    ).toEqual({ project_id: undefined, rental_status: 1, source: 3 });
+    ).toEqual({ project_id: 1, rental_status: 1, source: 3 });
     expect(
       walkInQuery({ searchField: "unit_number", search: "B-1", projectId: 2, statusId: null, sourceId: null }),
     ).toEqual({ unit_number: "B-1", project_id: 2, rental_status: undefined, source: undefined });
@@ -510,5 +534,32 @@ describe("rental form rules", () => {
     expect(statusBadgeClass("walkIns", WALK_IN_STATUS.REJECTED)).toContain("red");
     expect(statusBadgeClass("reservations", 99)).toContain("gray");
     expect(statusBadgeClass("walkIns", null)).toContain("gray");
+  });
+});
+
+describe("actions", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function stubFetch(result: unknown = { message: "OK" }) {
+    const fetchImpl = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+      async () =>
+        new Response(JSON.stringify({ result, success: true, statusCode: 200 }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchImpl);
+    return fetchImpl;
+  }
+
+  it("names the record's own project in every action's body", async () => {
+    const fetchImpl = stubFetch();
+    await checkInReservation("https://api.test/admin", 9, 4, "en");
+    await acceptWalkInRequest("https://api.test/admin", 3, 2, "en");
+    await rejectWalkInRequest("https://api.test/admin", 3, 2, " Full ", "en");
+    expect(fetchImpl.mock.calls.map(([url, init]) => [url, init?.body])).toEqual([
+      ["https://api.test/admin/rentals/reservations/9/check-in", JSON.stringify({ project_id: 4 })],
+      ["https://api.test/admin/rentals/walk-in-requests/3/accept", JSON.stringify({ project_id: 2 })],
+      ["https://api.test/admin/rentals/walk-in-requests/3/reject", JSON.stringify({ project_id: 2, reason: "Full" })],
+    ]);
   });
 });

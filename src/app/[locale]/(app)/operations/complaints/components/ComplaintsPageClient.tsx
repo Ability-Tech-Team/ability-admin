@@ -42,8 +42,8 @@ export default function ComplaintsPageClient({ apiBaseUrl, portalBaseUrl }: Prop
           refreshing={list.loading}
           saving={page.saving}
           saveFailure={page.saveFailure}
-          onAddResponse={(response) => page.addResponse(selected.id, response)}
-          onChangeStatus={(statusId) => page.changeStatus(selected.id, statusId)}
+          onAddResponse={(response) => page.addResponse(selected, response)}
+          onChangeStatus={(statusId) => page.changeStatus(selected, statusId)}
           onClose={() => page.select(null)}
         />
       )}

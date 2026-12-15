@@ -136,21 +136,23 @@ describe("toFamilyMembersPage", () => {
 
 describe("familyMembersQuery", () => {
   it("sends the search in the chosen field, the status id and the project", () => {
-    expect(buildQueryString(familyMembersQuery({ ...filters, search: " A-3 " }))).toBe("?unit_number=A-3");
-    expect(buildQueryString(familyMembersQuery({ ...filters, search: "0100", searchField: "ownerMobile" }))).toBe("?mobile_number=0100");
+    expect(buildQueryString(familyMembersQuery({ ...filters, search: " A-3 " }))).toBe("?unit_number=A-3&project_id=1");
+    expect(buildQueryString(familyMembersQuery({ ...filters, search: "0100", searchField: "ownerMobile" }))).toBe(
+      "?mobile_number=0100&project_id=1",
+    );
     expect(buildQueryString(familyMembersQuery({ ...filters, search: "315", searchField: "relativeId" }))).toBe(
-      "?relative_identification_id=315",
+      "?relative_identification_id=315&project_id=1",
     );
     expect(buildQueryString(familyMembersQuery({ ...filters, status: "rejected", projectId: 4 }))).toBe(
       "?request_status_id=3&project_id=4",
     );
-    expect(buildQueryString(familyMembersQuery(filters))).toBe("");
+    expect(buildQueryString(familyMembersQuery(filters))).toBe("?project_id=1");
   });
 
   it("builds the export link", () => {
     const request = familyMembersSheetRequest({ ...filters, status: "pending" });
     expect(request.path + buildQueryString(request.query)).toBe(
-      "/customers/owner-relative-requests?request_status_id=1&is_excel=1",
+      "/customers/owner-relative-requests?request_status_id=1&project_id=1&is_excel=1",
     );
   });
 });
@@ -161,29 +163,30 @@ describe("family member requests", () => {
   it("asks for one page", async () => {
     const call = stubFetch({ totalCount: 0, totalPages: 0, requests: [] });
     await fetchFamilyMembers(BASE, { ...filters, status: "pending" }, 2, "en");
-    expect(call()[0]).toBe(`${BASE}/customers/owner-relative-requests?request_status_id=1&page=2&limit=20`);
+    expect(call()[0]).toBe(`${BASE}/customers/owner-relative-requests?request_status_id=1&project_id=1&page=2&limit=20`);
   });
 
-  it("accepts and reverts without a body", async () => {
+  it("accepts and reverts naming only the request's project", async () => {
     let call = stubFetch({ message: "OK" });
-    await acceptFamilyMember(BASE, 51, "en");
+    await acceptFamilyMember(BASE, 51, 4, "en");
     expect(call()[0]).toBe(`${BASE}/customers/owner-relative-requests/51/accept`);
     expect(call()[1].method).toBe("POST");
-    expect(call()[1]).not.toHaveProperty("body");
+    expect(JSON.parse(String(call()[1].body))).toEqual({ project_id: 4 });
 
     call = stubFetch({ message: "OK" });
-    await revertFamilyMember(BASE, 51, "en");
+    await revertFamilyMember(BASE, 51, 4, "en");
     expect(call()[0]).toBe(`${BASE}/customers/owner-relative-requests/51/revert-accept`);
+    expect(JSON.parse(String(call()[1].body))).toEqual({ project_id: 4 });
   });
 
   it("rejects with the reason only when one was given", async () => {
     let call = stubFetch({ message: "OK", request_id: 51 });
-    await rejectFamilyMember(BASE, 51, "  Wrong unit ", "en");
+    await rejectFamilyMember(BASE, 51, 4, "  Wrong unit ", "en");
     expect(call()[0]).toBe(`${BASE}/customers/owner-relative-requests/51/reject`);
-    expect(JSON.parse(String(call()[1].body))).toEqual({ reason: "Wrong unit" });
+    expect(JSON.parse(String(call()[1].body))).toEqual({ project_id: 4, reason: "Wrong unit" });
 
     call = stubFetch({ message: "OK", request_id: 51 });
-    await rejectFamilyMember(BASE, 51, "  ", "en");
-    expect(JSON.parse(String(call()[1].body))).toEqual({});
+    await rejectFamilyMember(BASE, 51, 4, "  ", "en");
+    expect(JSON.parse(String(call()[1].body))).toEqual({ project_id: 4 });
   });
 });

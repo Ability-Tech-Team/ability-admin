@@ -4,6 +4,7 @@ import {
   isValidPhoneNumber,
   normalizePhoneNumber,
   type PhoneContact,
+  type PhoneContactChanges,
   type PhoneContactInput,
 } from "@/src/services/phoneDirectory";
 import type { PhoneContactFormErrors, PhoneContactFormValues, ProjectChoice } from "./types";
@@ -23,16 +24,16 @@ export function contactToForm(contact: PhoneContact): PhoneContactFormValues {
 }
 
 /**
- * The form's projects: "All Projects", the employee's own, and the contact's when the list
- * doesn't offer it (an inactive one, say). Only the Super Admin may save to "All Projects"; the
- * API refuses it for anyone else.
+ * The form's projects: "All Projects" (`allProjectsLabel`; null for anyone but the Super Admin, since
+ * the API refuses their saves there), the ones offered, and the contact's when they don't include it
+ * (an inactive one, say).
  */
 export function contactProjectChoices(
   choices: ProjectChoice[],
-  allProjectsLabel: string,
+  allProjectsLabel: string | null,
   contact: PhoneContact | null,
 ): ProjectChoice[] {
-  const all = [{ value: String(ALL_PROJECTS_ID), label: allProjectsLabel }, ...choices];
+  const all = allProjectsLabel === null ? choices : [{ value: String(ALL_PROJECTS_ID), label: allProjectsLabel }, ...choices];
   if (!contact || all.some((choice) => choice.value === String(contact.projectId))) return all;
   return [...all, { value: String(contact.projectId), label: contact.projectName ?? `#${contact.projectId}` }];
 }
@@ -61,14 +62,16 @@ export function buildContactInput(values: PhoneContactFormValues): PhoneContactI
   };
 }
 
-/** Only what changed, so an unchanged contact isn't written again; null when nothing did. */
+/**
+ * Only what changed, so an unchanged contact isn't written again; null when nothing did. The
+ * contact stays in its project (the edit form doesn't let the project change).
+ */
 export function buildContactChanges(
   contact: PhoneContact,
   values: PhoneContactFormValues,
-): Partial<PhoneContactInput> | null {
+): PhoneContactChanges | null {
   const input = buildContactInput(values);
-  const changes: Partial<PhoneContactInput> = {
-    ...(input.projectId !== contact.projectId && { projectId: input.projectId }),
+  const changes: PhoneContactChanges = {
     ...(input.nameEn.trim() !== contact.nameEn && { nameEn: input.nameEn }),
     ...(input.nameAr.trim() !== contact.nameAr && { nameAr: input.nameAr }),
     ...(normalizePhoneNumber(input.phone) !== contact.phone && { phone: input.phone }),

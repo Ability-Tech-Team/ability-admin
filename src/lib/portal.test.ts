@@ -29,6 +29,14 @@ describe("buildPortalSignInUrl", () => {
     expect(url.searchParams.get("returnTo")).toBe(
       "https://community.example.com/ar/residents?page=2",
     );
+    expect(url.searchParams.has("notice")).toBe(false);
+  });
+
+  it("says the user signed out", () => {
+    const url = new URL(
+      buildPortalSignInUrl("https://portal.example.com", "en", "https://community.example.com/en", "signed-out"),
+    );
+    expect(url.searchParams.get("notice")).toBe("signed-out");
   });
 
   it("keeps a Portal base path", () => {

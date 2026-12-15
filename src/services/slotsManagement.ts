@@ -1,88 +1,98 @@
-export type SlotConfig = {
-  department: string;
-  assignedService: string;
-  duration: number;
-  slotInterval: number;
-  requiredManpower: number;
-  availableEmployees: number;
-  shiftStart: string;
-  shiftEnd: string;
-  breakStart: string;
-  breakEnd: string;
-  buffer: number;
-  maxBookings: number;
+import { z } from "zod";
+import { apiGet } from "@/src/lib/apiClient";
+import { readProjectId } from "@/src/lib/projectQuery";
+
+/**
+ * The booking slots of each service (Settings → Slots Management), as Ability CRM has them: a
+ * service points to a service config holding its slot window, the length of a slot and how many
+ * bookings one slot takes. Read from `GET /admin/definitions/services` (`service_config`, built by
+ * the CRM's shared libs/domain/src/definitions/definitions.service.ts). Read-only: neither app
+ * edits a service's slots yet. Each call resolves with the adapted answer or throws: `ApiError`
+ * (src/lib/apiClient.ts) when the API refuses or can't be reached, `SlotsAnswerError` when an
+ * answer doesn't have the expected shape.
+ */
+
+export class SlotsAnswerError extends Error {
+  constructor(route: string) {
+    super(`The ${route} answer doesn't have the expected shape`);
+    this.name = "SlotsAnswerError";
+  }
+}
+
+export type ServiceSlotWindow = {
+  /** `HH:mm`, Cairo time. */
+  from: string | null;
+  to: string | null;
+  /** The length of one slot, in minutes. */
+  minutes: number | null;
+  /** The bookings one slot takes at once. */
+  concurrent: number | null;
 };
 
-export type TimeSlot = {
-  id: string;
-  time: string;
-  status: "available" | "limited" | "fully-booked" | "unavailable";
+export type ServiceSlots = {
+  id: number;
+  /** In the request's language. */
+  name: string;
+  departmentId: number | null;
+  /** Null when the service has no slots set up. */
+  slots: ServiceSlotWindow | null;
 };
 
-export type DayColumn = {
-  date: string;
-  label: string;
-  openSlots: number;
-};
+const servicesSchema = z.object({
+  services: z.array(
+    z.object({
+      id: z.number().int(),
+      service_name: z.string().nullable().optional(),
+      en_name: z.string().nullable().optional(),
+      department_id: z.number().int().nullable().optional(),
+      service_config: z
+        .object({
+          slot_from_time: z.string().nullable().optional(),
+          slot_to_time: z.string().nullable().optional(),
+          slot_time: z.number().int().nullable().optional(),
+          concurrent_slots: z.number().int().nullable().optional(),
+        })
+        .nullable()
+        .optional(),
+    }),
+  ),
+});
 
-// TODO: replace with real API call
-export async function fetchSlotConfig(): Promise<SlotConfig> {
-  return {
-    department: "Facility Management",
-    assignedService: "HVAC Maintenance",
-    duration: 60,
-    slotInterval: 30,
-    requiredManpower: 3,
-    availableEmployees: 5,
-    shiftStart: "08:00 AM",
-    shiftEnd: "05:00 PM",
-    breakStart: "12:00 PM",
-    breakEnd: "02:00 PM",
-    buffer: 15,
-    maxBookings: 3,
-  };
+export function toServiceSlots(result: unknown): ServiceSlots[] {
+  const parsed = servicesSchema.safeParse(result);
+  if (!parsed.success) throw new SlotsAnswerError("definitions/services");
+  return parsed.data.services.map((service) => {
+    const config = service.service_config;
+    return {
+      id: service.id,
+      name: service.service_name || service.en_name || String(service.id),
+      departmentId: service.department_id ?? null,
+      slots: config
+        ? {
+            from: config.slot_from_time || null,
+            to: config.slot_to_time || null,
+            minutes: config.slot_time ?? null,
+            concurrent: config.concurrent_slots ?? null,
+          }
+        : null,
+    };
+  });
 }
 
-export async function fetchWeekDays(): Promise<DayColumn[]> {
-  return [
-    { date: "2026-11-24", label: "24 Tue", openSlots: 0 },
-    { date: "2026-11-25", label: "25 Wed", openSlots: 10 },
-    { date: "2026-11-26", label: "26 Thu", openSlots: 0 },
-    { date: "2026-11-27", label: "27 Fri", openSlots: 10 },
-    { date: "2026-11-28", label: "28 Sat", openSlots: 0 },
-    { date: "2026-11-29", label: "29 Sun", openSlots: 10 },
-    { date: "2026-11-30", label: "30 Mon", openSlots: 0 },
-  ];
-}
+/** The most services one department offers that the page lists at once. */
+export const SLOT_SERVICES_LIMIT = 500;
 
-// TODO: replace with real API call
-export async function fetchDepartmentOptions(): Promise<string[]> {
-  return ["Facility Management", "Customer Relations", "Security", "Landscaping"];
-}
-
-// TODO: replace with real API call
-export async function fetchServiceOptions(): Promise<string[]> {
-  return ["HVAC Maintenance", "Plumbing Repair", "Community Support"];
-}
-
-export async function fetchTimeSlots(): Promise<TimeSlot[]> {
-  return [
-    { id: "1", time: "08:00–09:00", status: "fully-booked" },
-    { id: "2", time: "08:30–09:30", status: "fully-booked" },
-    { id: "3", time: "09:00–10:00", status: "fully-booked" },
-    { id: "4", time: "09:30–10:30", status: "fully-booked" },
-    { id: "5", time: "10:00–11:00", status: "fully-booked" },
-    { id: "6", time: "10:30–11:30", status: "fully-booked" },
-    { id: "7", time: "11:00–12:00", status: "unavailable" },
-    { id: "8", time: "11:30–12:30", status: "unavailable" },
-    { id: "9", time: "12:00–13:00", status: "unavailable" },
-    { id: "10", time: "12:30–13:30", status: "unavailable" },
-    { id: "11", time: "13:00–14:00", status: "unavailable" },
-    { id: "12", time: "13:30–14:30", status: "unavailable" },
-    { id: "13", time: "14:00–15:00", status: "fully-booked" },
-    { id: "14", time: "14:30–15:30", status: "fully-booked" },
-    { id: "15", time: "15:00–16:00", status: "fully-booked" },
-    { id: "16", time: "15:30–16:30", status: "fully-booked" },
-    { id: "17", time: "16:00–17:00", status: "unavailable" },
-  ];
+/** GET /definitions/services: a department's active services with their slots, in one project or every project (null). */
+export async function fetchServiceSlots(
+  apiBaseUrl: string,
+  { projectId, departmentId }: { projectId: number | null; departmentId: number },
+  locale: string,
+): Promise<ServiceSlots[]> {
+  const result = await apiGet(
+    apiBaseUrl,
+    "/definitions/services",
+    { project_id: readProjectId(projectId), department_id: departmentId, is_active: 1, page: 1, limit: SLOT_SERVICES_LIMIT },
+    { locale },
+  );
+  return toServiceSlots(result);
 }

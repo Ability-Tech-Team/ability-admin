@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useScopeProjectId } from "@/src/components/ProjectScope";
 import { useApiMutation } from "@/src/hooks/useApiMutation";
 import { useApiQuery } from "@/src/hooks/useApiQuery";
+import { useProjectOptions } from "@/src/hooks/useProjectOptions";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
 import {
   createEvent,
@@ -13,7 +15,6 @@ import {
   type CommunityEvent,
   type EventsFilter,
 } from "@/src/services/events";
-import { fetchProjectOptions } from "@/src/services/projects";
 import { pageAfterDelete, useContentDelete } from "../../hooks/useContentDelete";
 import type { EventFormValues, EventModalState } from "../types";
 import { buildEventInput, eventChanges, projectIdFromFilter, publishedFromStatusFilter } from "../utils";
@@ -32,6 +33,7 @@ type Options = {
  * and deleting. Every save reloads the list.
  */
 export function useEventsPage({ apiBaseUrl, portalBaseUrl }: Options) {
+  const scopeProjectId = useScopeProjectId();
   const [search, setSearchValue] = useState("");
   const [statusFilter, setStatusValue] = useState<ReadonlySet<string>>(new Set());
   const [projectFilter, setProjectValue] = useState<ReadonlySet<string>>(new Set());
@@ -40,7 +42,7 @@ export function useEventsPage({ apiBaseUrl, portalBaseUrl }: Options) {
 
   const filter: EventsFilter = {
     search: debouncedSearch,
-    projectId: projectIdFromFilter(projectFilter),
+    projectId: scopeProjectId ?? projectIdFromFilter(projectFilter),
     published: publishedFromStatusFilter(statusFilter),
     page,
     limit: EVENTS_PAGE_SIZE,
@@ -53,13 +55,8 @@ export function useEventsPage({ apiBaseUrl, portalBaseUrl }: Options) {
     load: ({ apiBaseUrl: base, locale }) => fetchEvents(base, filter, locale),
   });
 
-  // The employee's projects, inactive ones too: their events still list.
-  const projects = useApiQuery({
-    apiBaseUrl,
-    portalBaseUrl,
-    key: "projects",
-    load: ({ apiBaseUrl: base, locale }) => fetchProjectOptions(base, { activeOnly: false }, locale),
-  });
+  // The projects to pick from, inactive ones too: their events still list.
+  const projects = useProjectOptions({ apiBaseUrl, portalBaseUrl, activeOnly: false });
 
   const setSearch = useCallback((value: string) => {
     setSearchValue(value);
@@ -117,7 +114,7 @@ export function useEventsPage({ apiBaseUrl, portalBaseUrl }: Options) {
     async (event: CommunityEvent, values: EventFormValues, published: boolean, locale: string) => {
       const changes = eventChanges(event, values, published, locale);
       const saved = await runSave(async ({ apiBaseUrl: base, locale: lang }) => {
-        if (Object.keys(changes).length > 0) await updateEvent(base, event.id, changes, lang);
+        if (Object.keys(changes).length > 0) await updateEvent(base, event.id, event.projectId, changes, lang);
         return true;
       });
       if (saved) {
@@ -134,18 +131,22 @@ export function useEventsPage({ apiBaseUrl, portalBaseUrl }: Options) {
   const { run: runPublish } = publishing;
   const [publishingId, setPublishingId] = useState<number | null>(null);
   /** Resolves true once published. */
+  const events = list.data?.events;
   const publish = useCallback(
     async (eventId: number) => {
+      // Its own project names it to the API.
+      const event = events?.find((item) => item.id === eventId);
+      if (!event) return false;
       setPublishingId(eventId);
       const done = await runPublish(async ({ apiBaseUrl: base, locale }) => {
-        await setEventPublished(base, eventId, true, locale);
+        await setEventPublished(base, eventId, event.projectId, true, locale);
         return true;
       });
       setPublishingId(null);
       if (done) reload();
       return Boolean(done);
     },
-    [runPublish, reload],
+    [events, runPublish, reload],
   );
 
   const shown = list.data?.events.length ?? 0;

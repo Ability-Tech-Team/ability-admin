@@ -3,6 +3,7 @@ import {
   GUIDELINE_CONTENT_MAX,
   GUIDELINE_TITLE_MAX,
   type Guideline,
+  type GuidelineChanges,
   type GuidelineInput,
 } from "@/src/services/guidelines";
 import type { GuidelineFormErrors, GuidelineFormValues, ProjectChoice } from "./types";
@@ -84,13 +85,13 @@ export function buildCreateGuidelineInput(values: GuidelineFormValues): Guidelin
 /**
  * An edited guideline. The box edits the English text; the Arabic one follows it only while
  * both were the same (as this screen saves them), so an Arabic text written elsewhere is kept.
+ * The guideline stays in its project (the edit form doesn't let the project change).
  */
 export function buildUpdateGuidelineInput(
   guideline: Guideline,
   values: GuidelineFormValues,
-): Partial<GuidelineInput> {
+): GuidelineChanges {
   return {
-    projectId: projectIdFromChoice(values.project),
     titleEn: values.titleEn,
     titleAr: values.titleAr,
     contentEn: values.text,

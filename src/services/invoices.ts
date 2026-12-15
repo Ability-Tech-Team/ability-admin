@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  ApiError,
   apiDownload,
   apiGet,
   apiPost,
@@ -8,6 +9,7 @@ import {
   type DownloadRequest,
   type DownloadedFile,
 } from "@/src/lib/apiClient";
+import { ALL_PROJECTS_ID, readProjectId } from "@/src/lib/projectQuery";
 
 /**
  * Invoices and payments (`/admin/orders/invoices...`,
@@ -104,7 +106,7 @@ export function invoiceFiltersQuery({ search, isExact, statusId, projectId, invo
     search: term,
     is_exact: term && isExact ? 1 : undefined,
     invoice_status_id: statusId,
-    project_id: projectId,
+    project_id: readProjectId(projectId),
     invoice_type_id: invoiceTypeId,
   };
 }
@@ -159,6 +161,142 @@ const invoicePageSchema = z.object({
   invoices: z.array(invoiceSchema),
 });
 
+export type InvoiceService = { id: number; name: string | null; quantity: number; price: number; total: number };
+
+/** One of the invoice's recorded payments. */
+export type RecordedPayment = {
+  id: string;
+  /** Cash, Visa, Online..., in the request's language. */
+  method: string | null;
+  reference: string | null;
+  amount: number;
+  /** `YYYY-MM-DD`. */
+  date: string | null;
+  /** The employee who recorded it; null for an online payment. */
+  by: string | null;
+};
+
+export type InvoiceLog = { id: string; description: string | null; statusName: string | null; by: string | null; at: string | null };
+
+/** One invoice with everything on it. */
+export type InvoiceDetail = Invoice & {
+  customerMobile: string | null;
+  createdBy: string | null;
+  /** Cairo time as the API writes it, `YYYY-MM-DD, HH:mm`. */
+  createdAt: string | null;
+  /** The service request it was raised for, when there is one, and who asked for it. */
+  ticketId: number | null;
+  requesterName: string | null;
+  notes: string | null;
+  voidReason: string | null;
+  refundReason: string | null;
+  refundedAmount: number;
+  services: InvoiceService[];
+  payments: RecordedPayment[];
+  logs: InvoiceLog[];
+};
+
+const optionalText = z.string().nullish().transform((value) => value || null);
+
+const invoiceDetailSchema = invoiceSchema.extend({
+  customer_mobile: optionalText,
+  invoice_created_by: optionalText,
+  created_at: optionalText,
+  ticket_id: z.number().int().nullish(),
+  requester_name: optionalText,
+  notes: optionalText,
+  void_reason: optionalText,
+  refund_reason: optionalText,
+  refunded_amount: money.nullish(),
+  // The service request's, so only an invoice raised for one has them.
+  services: z
+    .array(z.object({ service_id: z.number().int(), service_name: optionalText, quantity: z.coerce.number(), price: money, total_price: money }))
+    .nullish(),
+  invoice_transactions: z.array(
+    z.object({
+      id: z.string(),
+      total_amount: money,
+      payment_type_name: optionalText,
+      reference_number: optionalText,
+      transaction_date: optionalText,
+      transactions_created_by: optionalText,
+    }),
+  ),
+  logs: z.array(
+    z.object({ log_id: z.string(), description: optionalText, invoice_status_name: optionalText, created_by: optionalText, created_at: optionalText }),
+  ),
+});
+
+const invoiceDetailPageSchema = z.object({ invoices: z.array(invoiceDetailSchema) });
+
+/** The invoice in a list answer asked for by id; null when there is none. */
+export function toInvoiceDetail(result: unknown, id: string): InvoiceDetail | null {
+  const row = parse(invoiceDetailPageSchema, result, "invoice").invoices.find((invoice) => invoice.id === id);
+  if (!row) return null;
+  return {
+    ...toInvoice(row),
+    customerMobile: row.customer_mobile,
+    createdBy: row.invoice_created_by,
+    createdAt: row.created_at,
+    ticketId: row.ticket_id ?? null,
+    requesterName: row.requester_name,
+    notes: row.notes,
+    voidReason: row.void_reason,
+    refundReason: row.refund_reason,
+    refundedAmount: row.refunded_amount ?? 0,
+    services: (row.services ?? []).map((service) => ({
+      id: service.service_id,
+      name: service.service_name,
+      quantity: service.quantity,
+      price: service.price,
+      total: service.total_price,
+    })),
+    payments: row.invoice_transactions.map((payment) => ({
+      id: payment.id,
+      method: payment.payment_type_name,
+      reference: payment.reference_number,
+      amount: payment.total_amount,
+      date: payment.transaction_date,
+      by: payment.transactions_created_by,
+    })),
+    logs: row.logs.map((log) => ({
+      id: log.log_id,
+      description: log.description,
+      statusName: log.invoice_status_name,
+      by: log.created_by,
+      at: log.created_at,
+    })),
+  };
+}
+
+/** One invoice, from the list route (`invoice_id`): there is no route for one. A missing one throws a 404. */
+export async function fetchInvoice(apiBaseUrl: string, id: string, locale: string): Promise<InvoiceDetail> {
+  const result = await apiGet(apiBaseUrl, "/orders/invoices", { invoice_id: id, project_id: ALL_PROJECTS_ID, page: 1, limit: 1 }, { locale });
+  const invoice = toInvoiceDetail(result, id);
+  if (!invoice) throw new ApiError(404, null, null);
+  return invoice;
+}
+
+function toInvoice(invoice: z.infer<typeof invoiceSchema>): Invoice {
+  return {
+    id: invoice.id,
+    invoiceNumber: invoice.invoice_number,
+    customerName: invoice.customer_name,
+    projectId: invoice.project_id,
+    projectName: invoice.project_name,
+    unitId: invoice.unit_id,
+    unitNumber: invoice.unit_number,
+    invoiceTypeName: invoice.invoice_type_name,
+    totalAmount: invoice.total_amount,
+    paidAmount: roundMoney(
+      invoice.invoice_transactions.reduce((sum, transaction) => sum + transaction.total_amount, 0),
+    ),
+    invoiceDate: invoice.invoice_date,
+    statusId: invoice.invoice_status_id,
+    statusName: invoice.invoice_status_name,
+  };
+}
+
 function roundMoney(value: number): number {
   return Math.round(value * 100) / 100;
 }
@@ -168,23 +306,7 @@ export function toInvoicePage(result: unknown): InvoicePage {
   return {
     totalCount: data.total_count,
     totalPages: data.total_pages,
-    invoices: data.invoices.map((invoice) => ({
-      id: invoice.id,
-      invoiceNumber: invoice.invoice_number,
-      customerName: invoice.customer_name,
-      projectId: invoice.project_id,
-      projectName: invoice.project_name,
-      unitId: invoice.unit_id,
-      unitNumber: invoice.unit_number,
-      invoiceTypeName: invoice.invoice_type_name,
-      totalAmount: invoice.total_amount,
-      paidAmount: roundMoney(
-        invoice.invoice_transactions.reduce((sum, transaction) => sum + transaction.total_amount, 0),
-      ),
-      invoiceDate: invoice.invoice_date,
-      statusId: invoice.invoice_status_id,
-      statusName: invoice.invoice_status_name,
-    })),
+    invoices: data.invoices.map(toInvoice),
   };
 }
 

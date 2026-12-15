@@ -6,6 +6,8 @@ export type RentalView = "reservations" | "walkIns";
 /** The row a dialog acts on, with what its question names. */
 export type RentalDialogTarget = {
   id: number;
+  /** Its own project; null from a reservations row, whose answer doesn't say (see `reservationProjectId`). */
+  projectId: number | null;
   tenantName: string;
   unitNumber: string | null;
 };

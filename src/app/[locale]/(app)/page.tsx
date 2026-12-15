@@ -1,4 +1,5 @@
 import ProductAccessNotice from "@/src/components/ProductAccessNotice";
+import { ProjectScopedContent } from "@/src/components/ProjectScope";
 import DashboardContent from "./dashboard/components/DashboardContent";
 import { requireProductAccess } from "@/src/lib/access";
 import { readBrowserApiConfig } from "@/src/lib/apiConfig";
@@ -22,5 +23,9 @@ export default async function HomePage({ params }: Props) {
 
   const { apiBaseUrl, portalBaseUrl } = await readBrowserApiConfig();
 
-  return <DashboardContent apiBaseUrl={apiBaseUrl} portalBaseUrl={portalBaseUrl} />;
+  return (
+    <ProjectScopedContent>
+      <DashboardContent apiBaseUrl={apiBaseUrl} portalBaseUrl={portalBaseUrl} />
+    </ProjectScopedContent>
+  );
 }

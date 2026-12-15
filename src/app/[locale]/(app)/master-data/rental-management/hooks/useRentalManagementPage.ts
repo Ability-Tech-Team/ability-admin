@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useScopeProjectId } from "@/src/components/ProjectScope";
 import { useApiMutation } from "@/src/hooks/useApiMutation";
 import { useApiQuery } from "@/src/hooks/useApiQuery";
+import { useProjectOptions } from "@/src/hooks/useProjectOptions";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
 import {
   RESERVATION_SEARCH_FIELDS,
@@ -17,6 +19,7 @@ import {
   fetchWalkInRequest,
   fetchWalkInRequests,
   rejectWalkInRequest,
+  reservationProjectId,
   terminateReservation,
   type ReservationFilter,
   type SearchField,
@@ -24,7 +27,6 @@ import {
 } from "@/src/services/rentals";
 import { parsePenalty, rentalDialogProblem, type RentalDialogProblem } from "../schema";
 import type { RentalDialog, RentalDialogValues, RentalView } from "../types";
-import { fetchProjectOptions } from "@/src/services/projects";
 
 export const RENTALS_PAGE_SIZE = 20;
 
@@ -39,10 +41,12 @@ type Options = {
  * selected row's details; and the actions the API offers on them.
  */
 export function useRentalManagementPage({ apiBaseUrl, portalBaseUrl }: Options) {
+  const scopeProjectId = useScopeProjectId();
   const [view, setViewValue] = useState<RentalView>("reservations");
   const [searchField, setSearchFieldValue] = useState<SearchField>("customer_name");
   const [search, setSearchValue] = useState("");
-  const [projectId, setProjectIdValue] = useState<number | null>(null);
+  const [projectChoice, setProjectIdValue] = useState<number | null>(null);
+  const projectId = scopeProjectId ?? projectChoice;
   const [statusId, setStatusIdValue] = useState<number | null>(null);
   const [sourceId, setSourceIdValue] = useState<number | null>(null);
   const [page, setPage] = useState(1);
@@ -69,12 +73,7 @@ export function useRentalManagementPage({ apiBaseUrl, portalBaseUrl }: Options) 
       fetchWalkInRequests(base, walkInFilter, page, RENTALS_PAGE_SIZE, locale),
   });
 
-  const projects = useApiQuery({
-    apiBaseUrl,
-    portalBaseUrl,
-    key: "projects",
-    load: ({ apiBaseUrl: base, locale }) => fetchProjectOptions(base, { activeOnly: false }, locale),
-  });
+  const projects = useProjectOptions({ apiBaseUrl, portalBaseUrl, activeOnly: false });
 
   // ---- Filters ----
 
@@ -146,31 +145,33 @@ export function useRentalManagementPage({ apiBaseUrl, portalBaseUrl }: Options) 
       const problem = rentalDialogProblem(dialog.mode, values);
       setDialogProblem(problem);
       if (problem) return;
-      const { id } = dialog.target;
+      const { id, projectId: targetProjectId } = dialog.target;
       const penalty = parsePenalty(values.penalty);
       const penaltyAmount = penalty === "invalid" ? null : penalty;
       const done = await action.run(async ({ apiBaseUrl: base, locale }) => {
+        // The API finds the record in its own project.
+        const own = targetProjectId ?? (await reservationProjectId(base, id, projectId, locale));
         switch (dialog.mode) {
           case "checkIn":
-            await checkInReservation(base, id, locale);
+            await checkInReservation(base, id, own, locale);
             break;
           case "cancel":
-            await cancelReservation(base, id, locale);
+            await cancelReservation(base, id, own, locale);
             break;
           case "extend":
-            await extendReservation(base, id, values.newEndDate, locale);
+            await extendReservation(base, id, own, values.newEndDate, locale);
             break;
           case "checkOut":
-            await checkOutReservation(base, id, { tenantRating: Number(values.rating), penaltyAmount }, locale);
+            await checkOutReservation(base, id, own, { tenantRating: Number(values.rating), penaltyAmount }, locale);
             break;
           case "terminate":
-            await terminateReservation(base, id, { reason: values.reason, penaltyAmount }, locale);
+            await terminateReservation(base, id, own, { reason: values.reason, penaltyAmount }, locale);
             break;
           case "accept":
-            await acceptWalkInRequest(base, id, locale);
+            await acceptWalkInRequest(base, id, own, locale);
             break;
           case "reject":
-            await rejectWalkInRequest(base, id, values.reason, locale);
+            await rejectWalkInRequest(base, id, own, values.reason, locale);
             break;
         }
         return true;
@@ -185,7 +186,7 @@ export function useRentalManagementPage({ apiBaseUrl, portalBaseUrl }: Options) 
         if (selected?.view === "reservations") reservationDetail.reload();
       }
     },
-    [dialog, action, walkIns, walkInDetail, reservations, reservationDetail, selected],
+    [dialog, action, projectId, walkIns, walkInDetail, reservations, reservationDetail, selected],
   );
 
   // ---- New rental ----

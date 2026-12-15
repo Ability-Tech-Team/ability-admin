@@ -23,6 +23,8 @@ type Props = {
   /** The article being edited, or null for a new one. */
   article: NewsArticle | null;
   projectOptions: ProjectChoice[];
+  /** The only project a user who can't pick one saves to; null for the Super Admin. */
+  ownProjectId: string | null;
   projectsFailure: ApiFailure | null;
   pending: boolean;
   failure: ApiFailure | null;
@@ -38,12 +40,13 @@ const inputClass =
 const textareaClass =
   "w-full rounded-lg border border-gray-200 px-3 py-2 text-[11px] text-gray-700 outline-none placeholder:text-gray-400 focus:border-blue-400 focus:ring-1 focus:ring-blue-400 resize-none";
 const selectClass =
-  "h-9 w-full appearance-none rounded-lg border border-gray-200 ps-3 pe-10 text-[11px] text-gray-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400";
+  "h-9 w-full appearance-none rounded-lg border border-gray-200 ps-3 pe-10 text-[11px] text-gray-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** The article's fields, its photos and videos, and the footer; styled as the guideline form. */
 export default function NewsArticleForm({
   article,
   projectOptions,
+  ownProjectId,
   projectsFailure,
   pending,
   failure,
@@ -52,13 +55,15 @@ export default function NewsArticleForm({
   onSave,
 }: Props) {
   const t = useTranslations("EventsContent.newsShops.form");
+  const notAvailable = useTranslations("UnitsScreen")("notAvailableYet");
   const mediaId = useId();
   const { form, errors, update, addMedia, dropNewMedia, removeSavedMedia, handleSave } = useNewsForm({
     article,
+    ownProjectId,
     pending,
     save: onSave,
   });
-  const choices = newsProjectChoices(projectOptions, t("allProjects"), article);
+  const choices = newsProjectChoices(projectOptions, ownProjectId ? null : t("allProjects"), article);
   const saved = keptMedia(article, form.removedMediaIds);
 
   const errorText = (error: NewsFieldError | undefined) =>
@@ -124,9 +129,12 @@ export default function NewsArticleForm({
             <div>
               <FormField label={t("project")} required>
                 <SelectWrapper>
+                  {/* Saved content stays in its project: the API has no move. */}
                   <select
                     value={form.project}
                     onChange={(e) => update("project", e.target.value)}
+                    disabled={article !== null}
+                    title={article !== null ? notAvailable : undefined}
                     aria-invalid={Boolean(errors.project)}
                     className={selectClass}
                   >

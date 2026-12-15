@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
+import { ApiError } from "@/src/lib/apiClient";
 import {
   ProjectsAnswerError,
   buildCreateProjectForm,
   buildProjectStatusForm,
   buildUpdateProjectForm,
-  fetchProjectOptions,
+  fetchOneProject,
+  fetchProjectChoices,
   fetchProjects,
   projectsQuery,
   toProject,
@@ -16,12 +18,16 @@ import {
 describe("toProjectOptions", () => {
   it("names each project in the request's language, else in English, and keeps it lenient", () => {
     expect(
-      toProjectOptions([
-        { id: 2, name: "مارينا", en_name: "Marina", ar_name: "مارينا", is_active: 1 },
-        // No Arabic name and no request-language name: still listed, in English.
-        { id: 3, name: null, en_name: "Palm", ar_name: null, is_active: 0 },
-        { id: 4, en_name: "Gouna", is_active: 1 },
-      ]),
+      toProjectOptions({
+        total_count: 3,
+        total_pages: 1,
+        projects: [
+          { id: 2, name: "مارينا", en_name: "Marina", ar_name: "مارينا", is_active: 1, total_units: 10, occupancy: 50 },
+          // No Arabic name and no request-language name: still listed, in English.
+          { id: 3, name: null, en_name: "Palm", ar_name: null, is_active: 0, total_units: 0, occupancy: 0 },
+          { id: 4, en_name: "Gouna", is_active: 1 },
+        ],
+      }),
     ).toEqual([
       { id: 2, name: "مارينا", active: true },
       { id: 3, name: "Palm", active: false },
@@ -29,33 +35,55 @@ describe("toProjectOptions", () => {
     ]);
   });
 
-  it("rejects an answer that isn't a list of projects", () => {
+  it("rejects an answer without projects", () => {
     expect(() => toProjectOptions({ total_count: 0 })).toThrow(ProjectsAnswerError);
   });
 });
 
-describe("fetchProjectOptions", () => {
-  const answer = [
-    { id: 2, name: "Marina", en_name: "Marina", ar_name: "مارينا", is_active: 1 },
-    { id: 3, name: "Palm", en_name: "Palm", ar_name: "بالم", is_active: 0 },
-  ];
+describe("fetchProjectChoices", () => {
+  const sessionProject = { id: 9, name: "My Project" };
 
-  it("asks for the employee's projects and keeps only the active ones when asked", async () => {
-    const fetchImpl = vi.fn(
-      async () => new Response(JSON.stringify({ result: answer, success: true, statusCode: 200 }), { status: 200 }),
-    );
+  function stub(body: unknown) {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify(body), { status: 200 }));
     vi.stubGlobal("fetch", fetchImpl);
-    let active: Awaited<ReturnType<typeof fetchProjectOptions>> = [];
-    let all: typeof active = [];
-    try {
-      active = await fetchProjectOptions("https://api.test/admin", { activeOnly: true }, "en");
-      all = await fetchProjectOptions("https://api.test/admin", { activeOnly: false }, "en");
-    } finally {
-      vi.unstubAllGlobals();
-    }
-    expect(fetchImpl).toHaveBeenCalledWith("https://api.test/admin/projects/accessible", expect.objectContaining({ method: "GET" }));
-    expect(active.map((project) => project.id)).toEqual([2]);
-    expect(all.map((project) => project.id)).toEqual([2, 3]);
+    return fetchImpl;
+  }
+  const refusal = (statusCode: number, code: string) => ({
+    result: { message: "No", message_code: code },
+    success: false,
+    statusCode,
+  });
+  const choices = (activeOnly: boolean, project: typeof sessionProject | { id: number; name: null } | null = sessionProject) =>
+    fetchProjectChoices("https://api.test/admin", { activeOnly, sessionProject: project }, "en").finally(() => vi.unstubAllGlobals());
+
+  it("gives the Super Admin every project, or the active ones", async () => {
+    const body = { result: { projects: [{ id: 2, name: "Marina", en_name: "Marina", is_active: 1 }] }, success: true, statusCode: 200 };
+    const fetchImpl = stub(body);
+    await expect(choices(true)).resolves.toEqual({ projects: [{ id: 2, name: "Marina", active: true }], ownProject: null });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "https://api.test/admin/projects?is_active=1&page=1&limit=500",
+      expect.objectContaining({ method: "GET" }),
+    );
+    const all = stub(body);
+    await choices(false);
+    expect(all).toHaveBeenCalledWith("https://api.test/admin/projects?page=1&limit=500", expect.anything());
+  });
+
+  it("gives anyone else only the project they signed in to", async () => {
+    stub(refusal(403, "NO_PERMISSION"));
+    const own = { id: 9, name: "My Project", active: true };
+    await expect(choices(true)).resolves.toEqual({ projects: [own], ownProject: own });
+    stub(refusal(403, "NO_PERMISSION"));
+    await expect(choices(true, { id: 9, name: null })).resolves.toMatchObject({ projects: [{ id: 9, name: "#9" }] });
+  });
+
+  it("fails without a sign-in project, and for any other refusal", async () => {
+    stub(refusal(403, "NO_PERMISSION"));
+    await expect(choices(true, null)).rejects.toThrow(ApiError);
+    stub(refusal(403, "AUTH_PASSWORD_CHANGE_REQUIRED"));
+    await expect(choices(true)).rejects.toThrow(ApiError);
+    stub(refusal(500, "INTERNAL_SERVER_ERROR"));
+    await expect(choices(true)).rejects.toThrow(ApiError);
   });
 });
 
@@ -253,6 +281,48 @@ describe("buildUpdateProjectForm", () => {
 
   it("can't clear the type, so an unset one is left out", () => {
     expect(buildUpdateProjectForm({ ...input, type: null }).has("type")).toBe(false);
+  });
+});
+
+describe("fetchOneProject", () => {
+  const row = (id: number) => ({
+    id,
+    name: `Project ${id}`,
+    en_name: `Project ${id}`,
+    ar_name: "مشروع",
+    company_code: "AMR",
+    project_code: "P",
+    is_active: 1,
+    type: null,
+    location: null,
+    google_maps_link: null,
+    boundary: null,
+    manager_name: null,
+    total_units: 1,
+    occupancy: 0,
+  });
+
+  async function load(projectId: number) {
+    const fetchImpl = vi.fn(async () =>
+      Response.json({ result: { total_count: 2, total_pages: 1, projects: [row(2), row(7)] }, success: true, statusCode: 200 }),
+    );
+    vi.stubGlobal("fetch", fetchImpl);
+    try {
+      const page = await fetchOneProject("https://api.test/admin", projectId, { search: "proj", page: 3, limit: 20 }, "en");
+      return { page, url: fetchImpl.mock.calls[0]?.[0 as never] };
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }
+
+  it("keeps only that project, from the whole filtered list", async () => {
+    const { page, url } = await load(7);
+    expect(url).toBe("https://api.test/admin/projects?search=proj&page=1&limit=500");
+    expect(page).toMatchObject({ totalCount: 1, totalPages: 1, projects: [{ id: 7 }] });
+  });
+
+  it("is empty when the project doesn't match the filter", async () => {
+    expect((await load(9)).page).toEqual({ totalCount: 0, totalPages: 0, projects: [] });
   });
 });
 

@@ -1,13 +1,18 @@
 import { getTranslations } from "next-intl/server";
 import ProductAccessNotice from "@/src/components/ProductAccessNotice";
+import { ProjectScopedContent } from "@/src/components/ProjectScope";
 import { requireProductAccess } from "@/src/lib/access";
-import { fetchDepartments } from "@/src/services/departments";
+import { readBrowserApiConfig } from "@/src/lib/apiConfig";
 import DepartmentsPageClient from "./components/DepartmentsPageClient";
 
 type Props = {
   params: Promise<{ locale: string }>;
 };
 
+/**
+ * Settings → Departments. The browser loads them through the API (`useDepartmentsPage`), since
+ * only the browser holds the API's `access_token` cookie.
+ */
 export default async function DepartmentsPage({ params }: Props) {
   const { locale } = await params;
   const access = await requireProductAccess(locale);
@@ -16,25 +21,31 @@ export default async function DepartmentsPage({ params }: Props) {
     return <ProductAccessNotice access={access} locale={locale} />;
   }
 
-  const t = await getTranslations("Settings.departments");
-  const departments = await fetchDepartments();
+  const { apiBaseUrl, portalBaseUrl } = await readBrowserApiConfig();
+  const t = await getTranslations("Settings");
 
   return (
-    <DepartmentsPageClient
-      data={departments}
-      labels={{
-        addDepartment: t("addDepartment"),
-        head: t("head"),
-        staff: t("staff"),
-        active: t("active"),
-        inactive: t("inactive"),
-        added: t("added"),
-        nameEn: t("nameEn"),
-        nameAr: t("nameAr"),
-        headLabel: t("headLabel"),
-        save: t("save"),
-        cancel: t("cancel"),
-      }}
-    />
+    <ProjectScopedContent>
+      <DepartmentsPageClient
+        apiBaseUrl={apiBaseUrl}
+        portalBaseUrl={portalBaseUrl}
+        labels={{
+          addDepartment: t("departments.addDepartment"),
+          head: t("departments.head"),
+          staff: t("departments.staff"),
+          active: t("departments.active"),
+          inactive: t("departments.inactive"),
+          added: t("departments.added"),
+          nameEn: t("departments.nameEn"),
+          nameAr: t("departments.nameAr"),
+          headLabel: t("departments.headLabel"),
+          save: t("departments.save"),
+          cancel: t("departments.cancel"),
+          loading: t("loading"),
+          empty: t("departments.empty"),
+          notAvailable: t("notAvailableYet"),
+        }}
+      />
+    </ProjectScopedContent>
   );
 }

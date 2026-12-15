@@ -1,13 +1,21 @@
 import { getTranslations } from "next-intl/server";
 import ProductAccessNotice from "@/src/components/ProductAccessNotice";
+import { ProjectScopedContent } from "@/src/components/ProjectScope";
 import { requireProductAccess } from "@/src/lib/access";
-import { fetchServiceCatalog, fetchServiceCatalogDepartmentOptions, fetchServiceCatalogStatusOptions } from "@/src/services/serviceCatalog";
+import { readBrowserApiConfig } from "@/src/lib/apiConfig";
+import type { ServiceStatus } from "./utils";
 import ServiceCatalogPageClient from "./components/ServiceCatalogPageClient";
 
 type Props = {
   params: Promise<{ locale: string }>;
 };
 
+const STATUSES: ServiceStatus[] = ["active", "inactive"];
+
+/**
+ * Settings → Service Catalog. The browser loads it through the API (`useServiceCatalogPage`),
+ * since only the browser holds the API's `access_token` cookie.
+ */
 export default async function ServiceCatalogPage({ params }: Props) {
   const { locale } = await params;
   const access = await requireProductAccess(locale);
@@ -16,33 +24,34 @@ export default async function ServiceCatalogPage({ params }: Props) {
     return <ProductAccessNotice access={access} locale={locale} />;
   }
 
-  const t = await getTranslations("Settings.serviceCatalog");
-  const [data, departmentOptions, statusOptions] = await Promise.all([
-    fetchServiceCatalog(),
-    fetchServiceCatalogDepartmentOptions(),
-    fetchServiceCatalogStatusOptions(),
-  ]);
+  const { apiBaseUrl, portalBaseUrl } = await readBrowserApiConfig();
+  const t = await getTranslations("Settings");
 
   return (
-    <ServiceCatalogPageClient
-      data={data}
-      departmentOptions={departmentOptions}
-      statusOptions={statusOptions}
-      labels={{
-        searchPlaceholder: t("searchPlaceholder"),
-        exactSearch: t("exactSearch"),
-        departments: t("departments"),
-        status: t("status"),
-        addService: t("addService"),
-        baseCost: t("baseCost"),
-        serviceName: t("serviceName"),
-        department: t("department"),
-        description: t("description"),
-        baseCostLabel: t("baseCostLabel"),
-        save: t("save"),
-        cancel: t("cancel"),
-        added: t("added"),
-      }}
-    />
+    <ProjectScopedContent>
+      <ServiceCatalogPageClient
+        apiBaseUrl={apiBaseUrl}
+        portalBaseUrl={portalBaseUrl}
+        statusOptions={STATUSES.map((status) => ({ value: status, label: t(`serviceCatalog.${status}`) }))}
+        labels={{
+          searchPlaceholder: t("serviceCatalog.searchPlaceholder"),
+          exactSearch: t("serviceCatalog.exactSearch"),
+          departments: t("serviceCatalog.departments"),
+          status: t("serviceCatalog.status"),
+          addService: t("serviceCatalog.addService"),
+          baseCost: t("serviceCatalog.baseCost"),
+          serviceName: t("serviceCatalog.serviceName"),
+          department: t("serviceCatalog.department"),
+          description: t("serviceCatalog.description"),
+          baseCostLabel: t("serviceCatalog.baseCostLabel"),
+          save: t("serviceCatalog.save"),
+          cancel: t("serviceCatalog.cancel"),
+          added: t("serviceCatalog.added"),
+          loading: t("loading"),
+          empty: t("serviceCatalog.empty"),
+          notAvailable: t("notAvailableYet"),
+        }}
+      />
+    </ProjectScopedContent>
   );
 }

@@ -67,8 +67,8 @@ describe("guideline inputs", () => {
       contentEn: "New rules",
       contentAr: "New rules",
       published: false,
-      projectId: 1,
     });
+    expect(buildUpdateGuidelineInput(guideline, values)).not.toHaveProperty("projectId");
     const separate = { ...guideline, contentAr: "ممنوع الزجاج." };
     expect(buildUpdateGuidelineInput(separate, values)).not.toHaveProperty("contentAr");
   });

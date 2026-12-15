@@ -59,6 +59,7 @@ export default function ReservationsTable({ items, loading, busy, onView, onActi
             const actions = reservationActions(reservation.statusId);
             const target = {
               id: reservation.id,
+              projectId: null,
               tenantName: reservation.tenantName,
               unitNumber: reservation.unitNumber,
             };

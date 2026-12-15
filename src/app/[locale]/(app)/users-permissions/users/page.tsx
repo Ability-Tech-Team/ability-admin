@@ -1,14 +1,17 @@
 import { getTranslations } from "next-intl/server";
 import ProductAccessNotice from "@/src/components/ProductAccessNotice";
 import { requireProductAccess } from "@/src/lib/access";
-import { fetchUsers } from "@/src/services/users";
-import { fetchProjectFilterOptions } from "@/src/services/projects";
+import { readBrowserApiConfig } from "@/src/lib/apiConfig";
 import UsersPageClient from "./components/UsersPageClient";
 
 type Props = {
   params: Promise<{ locale: string }>;
 };
 
+/**
+ * Users. The browser loads them from the API (`useUsersPage`), since only the browser holds the
+ * API's `access_token` cookie.
+ */
 export default async function UsersPage({ params }: Props) {
   const { locale } = await params;
   const access = await requireProductAccess(locale);
@@ -17,16 +20,15 @@ export default async function UsersPage({ params }: Props) {
     return <ProductAccessNotice access={access} locale={locale} />;
   }
 
-  const [data, projectOptions] = await Promise.all([
-    fetchUsers(),
-    fetchProjectFilterOptions(),
+  const [t, { apiBaseUrl, portalBaseUrl }] = await Promise.all([
+    getTranslations("UsersPermissions"),
+    readBrowserApiConfig(),
   ]);
-  const t = await getTranslations("UsersPermissions");
 
   return (
     <UsersPageClient
-      data={data}
-      projectOptions={projectOptions}
+      apiBaseUrl={apiBaseUrl}
+      portalBaseUrl={portalBaseUrl}
       labels={{
         searchPlaceholder: t("searchPlaceholder"),
         exactSearch: t("exactSearch"),

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiGet, apiPost, type ApiQuery, type DownloadRequest } from "@/src/lib/apiClient";
+import { ALL_PROJECTS_ID, readProjectId } from "@/src/lib/projectQuery";
 
 /**
  * Rentals, as the Community Admin API serves them: `/admin/rentals/...`
@@ -252,7 +253,7 @@ export function reservationsQuery(filter: ReservationFilter): ApiQuery {
   const search = filter.search.trim();
   return {
     ...(search && { [filter.searchField]: search }),
-    project_id: filter.projectId ?? undefined,
+    project_id: readProjectId(filter.projectId),
     rental_status: filter.statusId ?? undefined,
   };
 }
@@ -392,7 +393,7 @@ export async function fetchReservation(
   id: number,
   locale: string,
 ): Promise<ReservationDetail> {
-  const result = await apiGet(apiBaseUrl, `/rentals/reservations/${id}`, {}, { locale });
+  const result = await apiGet(apiBaseUrl, `/rentals/reservations/${id}`, { project_id: ALL_PROJECTS_ID }, { locale });
   return toReservationDetail(result);
 }
 
@@ -414,40 +415,65 @@ export function terminateBody({ reason, penaltyAmount }: TerminateInput) {
   };
 }
 
-export async function checkInReservation(apiBaseUrl: string, id: number, locale: string) {
-  await apiPost(apiBaseUrl, `/rentals/reservations/${id}/check-in`, undefined, { locale });
+// Each action names the reservation's own project, which the API finds it in (the Super Admin
+// must name it; `ProjectIdBodyDto` and the action DTOs take `project_id`).
+
+/**
+ * A reservation's project, for its actions: the list's when it shows one project, otherwise
+ * from its detail (the list's rows don't say).
+ */
+export async function reservationProjectId(
+  apiBaseUrl: string,
+  id: number,
+  listProjectId: number | null,
+  locale: string,
+): Promise<number> {
+  if (listProjectId !== null) return listProjectId;
+  return (await fetchReservation(apiBaseUrl, id, locale)).projectId;
+}
+
+export async function checkInReservation(apiBaseUrl: string, id: number, projectId: number, locale: string) {
+  await apiPost(apiBaseUrl, `/rentals/reservations/${id}/check-in`, { project_id: projectId }, { locale });
 }
 
 export async function checkOutReservation(
   apiBaseUrl: string,
   id: number,
+  projectId: number,
   input: CheckOutInput,
   locale: string,
 ) {
-  await apiPost(apiBaseUrl, `/rentals/reservations/${id}/check-out`, checkOutBody(input), { locale });
+  await apiPost(apiBaseUrl, `/rentals/reservations/${id}/check-out`, { project_id: projectId, ...checkOutBody(input) }, { locale });
 }
 
 /** `ExtendRentDto`: a later `new_end_date` (`YYYY-MM-DD`). */
 export async function extendReservation(
   apiBaseUrl: string,
   id: number,
+  projectId: number,
   newEndDate: string,
   locale: string,
 ) {
-  await apiPost(apiBaseUrl, `/rentals/reservations/${id}/extend`, { new_end_date: newEndDate }, { locale });
+  await apiPost(
+    apiBaseUrl,
+    `/rentals/reservations/${id}/extend`,
+    { project_id: projectId, new_end_date: newEndDate },
+    { locale },
+  );
 }
 
-export async function cancelReservation(apiBaseUrl: string, id: number, locale: string) {
-  await apiPost(apiBaseUrl, `/rentals/reservations/${id}/cancel`, undefined, { locale });
+export async function cancelReservation(apiBaseUrl: string, id: number, projectId: number, locale: string) {
+  await apiPost(apiBaseUrl, `/rentals/reservations/${id}/cancel`, { project_id: projectId }, { locale });
 }
 
 export async function terminateReservation(
   apiBaseUrl: string,
   id: number,
+  projectId: number,
   input: TerminateInput,
   locale: string,
 ) {
-  await apiPost(apiBaseUrl, `/rentals/reservations/${id}/terminate`, terminateBody(input), { locale });
+  await apiPost(apiBaseUrl, `/rentals/reservations/${id}/terminate`, { project_id: projectId, ...terminateBody(input) }, { locale });
 }
 
 // ---- GET /rentals/units (the units a new rental can take) ----
@@ -559,7 +585,7 @@ export async function fetchRentableUnits(
   limit: number,
   locale: string,
 ): Promise<RentableUnitsPage> {
-  const result = await apiGet(apiBaseUrl, "/rentals/units", { project_id: projectId ?? undefined, page, limit }, { locale });
+  const result = await apiGet(apiBaseUrl, "/rentals/units", { project_id: readProjectId(projectId), page, limit }, { locale });
   return toRentableUnitsPage(result);
 }
 
@@ -621,6 +647,7 @@ export type WalkInFilter = {
 export type WalkInListItem = {
   id: number;
   unitNumber: string | null;
+  projectId: number;
   projectName: string | null;
   tenantName: string;
   idNumber: string;
@@ -640,6 +667,7 @@ const walkInListSchema = z.object({
     z.object({
       id: z.number().int(),
       unit_number: optionalText,
+      project_id: z.number().int(),
       project_name: optionalText,
       start_date: dateText,
       end_date: dateText,
@@ -663,6 +691,7 @@ export function toWalkInPage(result: unknown): Page<WalkInListItem> {
     items: data.reservations.map((request) => ({
       id: request.id,
       unitNumber: request.unit_number,
+      projectId: request.project_id,
       projectName: request.project_name,
       tenantName: request.tenant_name,
       idNumber: request.id_number,
@@ -684,7 +713,7 @@ export function walkInQuery(filter: WalkInFilter): ApiQuery {
   const searchable = WALK_IN_SEARCH_FIELDS.includes(filter.searchField);
   return {
     ...(search && searchable && { [filter.searchField]: search }),
-    project_id: filter.projectId ?? undefined,
+    project_id: readProjectId(filter.projectId),
     rental_status: filter.statusId ?? undefined,
     source: filter.sourceId ?? undefined,
   };
@@ -711,6 +740,7 @@ export async function fetchWalkInRequests(
 export type WalkInDetail = {
   id: number;
   unitNumber: string | null;
+  projectId: number;
   projectName: string | null;
   startDate: string | null;
   endDate: string | null;
@@ -732,6 +762,7 @@ const walkInDetailSchema = z.object({
   reservation: z.object({
     id: z.number().int(),
     unit_number: optionalText,
+    project_id: z.number().int(),
     project_name: optionalText,
     start_date: dateText,
     end_date: dateText,
@@ -761,6 +792,7 @@ export function toWalkInDetail(result: unknown): WalkInDetail {
   return {
     id: reservation.id,
     unitNumber: reservation.unit_number,
+    projectId: reservation.project_id,
     projectName: reservation.project_name,
     startDate: reservation.start_date,
     endDate: reservation.end_date,
@@ -804,23 +836,29 @@ export async function fetchWalkInRequest(
   id: number,
   locale: string,
 ): Promise<WalkInDetail> {
-  const result = await apiGet(apiBaseUrl, `/rentals/walk-in-requests/${id}`, {}, { locale });
+  const result = await apiGet(apiBaseUrl, `/rentals/walk-in-requests/${id}`, { project_id: ALL_PROJECTS_ID }, { locale });
   return toWalkInDetail(result);
 }
 
 // ---- POST /rentals/walk-in-requests/:id/accept | reject ----
 
-/** Accepting makes the request a reservation on its unit. */
-export async function acceptWalkInRequest(apiBaseUrl: string, id: number, locale: string) {
-  await apiPost(apiBaseUrl, `/rentals/walk-in-requests/${id}/accept`, undefined, { locale });
+/** Accepting makes the request a reservation on its unit. `projectId` is the request's own. */
+export async function acceptWalkInRequest(apiBaseUrl: string, id: number, projectId: number, locale: string) {
+  await apiPost(apiBaseUrl, `/rentals/walk-in-requests/${id}/accept`, { project_id: projectId }, { locale });
 }
 
-/** `RejectWalkInRequestDto`: a non-empty `reason`. */
+/** `RejectWalkInRequestDto`: a non-empty `reason`, and the request's own project. */
 export async function rejectWalkInRequest(
   apiBaseUrl: string,
   id: number,
+  projectId: number,
   reason: string,
   locale: string,
 ) {
-  await apiPost(apiBaseUrl, `/rentals/walk-in-requests/${id}/reject`, { reason: reason.trim() }, { locale });
+  await apiPost(
+    apiBaseUrl,
+    `/rentals/walk-in-requests/${id}/reject`,
+    { project_id: projectId, reason: reason.trim() },
+    { locale },
+  );
 }

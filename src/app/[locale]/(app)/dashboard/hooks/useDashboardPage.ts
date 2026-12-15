@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useLocale } from "next-intl";
+import { useScopeProjectId } from "@/src/components/ProjectScope";
 import { ApiError } from "@/src/lib/apiClient";
 import { buildPortalSignInUrl } from "@/src/lib/portal";
 import {
@@ -38,34 +39,36 @@ function toFailure(error: unknown, portalBaseUrl: string | null, locale: string)
         : undefined,
     };
   }
-  // The dashboard routes are limited to the Super Admin role.
+  // An API from before the dashboard opened to every role (it was Super Admin only).
   if (error.status === 403) return { reason: "forbidden" };
   if (error.kind === "unreachable") return { reason: "unreachable" };
   return { reason: "failed" };
 }
 
 /**
- * The dashboard's figures for the chosen period (empty dates: all time). It keeps showing
+ * The dashboard's figures for the chosen period (empty dates: all time) and the top bar's project. It keeps showing
  * the last figures while a new period loads, and reports why loading failed.
  */
 export function useDashboardPage({ apiBaseUrl, portalBaseUrl }: Options) {
   const locale = useLocale();
+  const projectId = useScopeProjectId();
   const [period, setPeriod] = useState<DashboardPeriod>({ startDate: "", endDate: "" });
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
 
   const periodValid = isValidPeriod(period);
-  const key = `${locale}|${period.startDate}|${period.endDate}|${attempt}`;
+  const key = `${locale}|${projectId ?? ""}|${period.startDate}|${period.endDate}|${attempt}`;
 
   useEffect(() => {
     if (!apiBaseUrl || !periodValid) return;
     let current = true;
+    const filter = { ...period, projectId };
 
     Promise.all([
-      fetchDashboardMetrics(apiBaseUrl, period, locale),
-      fetchTopServices(apiBaseUrl, period, locale),
-      fetchOccupancy(apiBaseUrl, period, locale),
-      fetchLatestServiceRequests(apiBaseUrl, locale),
+      fetchDashboardMetrics(apiBaseUrl, filter, locale),
+      fetchTopServices(apiBaseUrl, filter, locale),
+      fetchOccupancy(apiBaseUrl, filter, locale),
+      fetchLatestServiceRequests(apiBaseUrl, projectId, locale),
     ]).then(
       ([metrics, topServices, occupancy, latestRequests]) => {
         if (current) {
@@ -86,7 +89,7 @@ export function useDashboardPage({ apiBaseUrl, portalBaseUrl }: Options) {
     return () => {
       current = false;
     };
-  }, [apiBaseUrl, portalBaseUrl, periodValid, period, locale, key]);
+  }, [apiBaseUrl, portalBaseUrl, periodValid, period, projectId, locale, key]);
 
   const setStartDate = useCallback(
     (startDate: string) => setPeriod((previous) => ({ ...previous, startDate })),

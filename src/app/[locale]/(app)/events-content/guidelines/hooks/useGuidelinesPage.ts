@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useScopeProjectId } from "@/src/components/ProjectScope";
 import { useApiMutation } from "@/src/hooks/useApiMutation";
 import { useApiQuery } from "@/src/hooks/useApiQuery";
+import { useProjectOptions } from "@/src/hooks/useProjectOptions";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
 import {
   createGuideline,
@@ -10,10 +12,10 @@ import {
   fetchGuidelineStats,
   fetchGuidelines,
   updateGuideline,
+  type GuidelineChanges,
   type GuidelineInput,
   type GuidelinesFilter,
 } from "@/src/services/guidelines";
-import { fetchProjectOptions } from "@/src/services/projects";
 import { pageAfterDelete, useContentDelete } from "../../hooks/useContentDelete";
 import type { GuidelineModalState } from "../types";
 import { singleProjectId } from "../utils";
@@ -31,6 +33,7 @@ type Options = {
  * reloads the list and the counts.
  */
 export function useGuidelinesPage({ apiBaseUrl, portalBaseUrl }: Options) {
+  const scopeProjectId = useScopeProjectId();
   const [search, setSearchValue] = useState("");
   const [projectFilter, setProjectFilterValue] = useState<ReadonlySet<string>>(new Set());
   const [page, setPage] = useState(1);
@@ -38,7 +41,7 @@ export function useGuidelinesPage({ apiBaseUrl, portalBaseUrl }: Options) {
 
   const filter: GuidelinesFilter = {
     search: debouncedSearch,
-    projectId: singleProjectId(projectFilter),
+    projectId: scopeProjectId ?? singleProjectId(projectFilter),
     page,
     limit: GUIDELINES_PAGE_SIZE,
   };
@@ -53,17 +56,12 @@ export function useGuidelinesPage({ apiBaseUrl, portalBaseUrl }: Options) {
   const stats = useApiQuery({
     apiBaseUrl,
     portalBaseUrl,
-    key: "guideline-stats",
-    load: ({ apiBaseUrl: base, locale }) => fetchGuidelineStats(base, locale),
+    key: `guideline-stats|${scopeProjectId ?? ""}`,
+    load: ({ apiBaseUrl: base, locale }) => fetchGuidelineStats(base, scopeProjectId, locale),
   });
 
-  // The projects this employee can work in (GET /projects/accessible).
-  const projects = useApiQuery({
-    apiBaseUrl,
-    portalBaseUrl,
-    key: "active-projects",
-    load: ({ apiBaseUrl: base, locale }) => fetchProjectOptions(base, { activeOnly: true }, locale),
-  });
+  // The active projects to pick from.
+  const projects = useProjectOptions({ apiBaseUrl, portalBaseUrl, activeOnly: true });
 
   const setSearch = useCallback((value: string) => {
     setSearchValue(value);
@@ -113,9 +111,9 @@ export function useGuidelinesPage({ apiBaseUrl, portalBaseUrl }: Options) {
     [runSave, afterSave],
   );
   const submitEdit = useCallback(
-    async (guidelineId: number, input: Partial<GuidelineInput>) => {
+    async (guidelineId: number, projectId: number, input: GuidelineChanges) => {
       const saved = await runSave(async ({ apiBaseUrl: base, locale }) => {
-        await updateGuideline(base, guidelineId, input, locale);
+        await updateGuideline(base, guidelineId, projectId, input, locale);
         return true;
       });
       if (saved) afterSave();

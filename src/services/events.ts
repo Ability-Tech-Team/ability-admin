@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiDelete, apiGet, apiPost, apiPut } from "@/src/lib/apiClient";
+import { ALL_PROJECTS_ID, readProjectId } from "@/src/lib/projectQuery";
 
 /**
  * Community events (`/admin/content/events`, ability-crm-api/apps/community-admin/src/content:
@@ -26,7 +27,7 @@ function parse<S extends z.ZodType>(schema: S, result: unknown, route: string): 
  * `projectEnums.ALL_PROJECTS` (libs/core/src/common/enums/shared.enum.ts): content shown in
  * every project's app. Only the Super Admin can post to it (400 otherwise).
  */
-export const ALL_PROJECTS_ID = 1;
+export { ALL_PROJECTS_ID };
 
 /** `CONTENT_IMAGE` in content-image.ts: one image, up to 5 MB. */
 export const EVENT_IMAGE_MAX_MB = 5;
@@ -138,7 +139,7 @@ export type EventsFilter = {
 export function eventsQuery({ search, projectId, published, fromDate, toDate, page, limit }: EventsFilter) {
   return {
     search: search.trim(),
-    project_id: projectId,
+    project_id: readProjectId(projectId),
     is_published: published === undefined ? undefined : published ? 1 : 0,
     from_date: fromDate,
     to_date: toDate,
@@ -159,7 +160,7 @@ export async function fetchEvents(
 // GET /content/events/:id
 
 export async function fetchEvent(apiBaseUrl: string, id: number, locale: string): Promise<CommunityEvent> {
-  const result = await apiGet(apiBaseUrl, `/content/events/${id}`, {}, { locale });
+  const result = await apiGet(apiBaseUrl, `/content/events/${id}`, { project_id: ALL_PROJECTS_ID }, { locale });
   return toEvent(result);
 }
 
@@ -207,15 +208,16 @@ export function buildCreateEventForm(input: EventInput): FormData {
 
 /**
  * What changes on an update (`UpdateEventDto`, every field optional). Only the given fields
- * are sent. Empty descriptions and locations are sent empty, which the API saves as null; the
- * capacity can't be cleared (form-data carries no null and the DTO wants 1 or more), so a null
- * capacity is left as it was. A new image replaces the old one.
+ * are sent, with the event's own project, which the API finds it in (the Super Admin must name
+ * it); an event stays in its project. Empty descriptions and locations are sent empty, which the
+ * API saves as null; the capacity can't be cleared (form-data carries no null and the DTO wants 1
+ * or more), so a null capacity is left as it was. A new image replaces the old one.
  */
-export type EventChanges = Partial<Omit<EventInput, "image">> & { image?: File };
+export type EventChanges = Partial<Omit<EventInput, "image" | "projectId">> & { image?: File };
 
-export function buildUpdateEventForm(changes: EventChanges): FormData {
+export function buildUpdateEventForm(projectId: number, changes: EventChanges): FormData {
   const form = new FormData();
-  if (changes.projectId !== undefined) form.append("project_id", String(changes.projectId));
+  form.append("project_id", String(projectId));
   if (changes.enTitle !== undefined) form.append("en_title", changes.enTitle.trim());
   if (changes.arTitle !== undefined) form.append("ar_title", changes.arTitle.trim());
   if (changes.enDescription !== undefined) form.append("en_description", changes.enDescription.trim());
@@ -245,24 +247,26 @@ export async function createEvent(apiBaseUrl: string, input: EventInput, locale:
 export async function updateEvent(
   apiBaseUrl: string,
   id: number,
+  projectId: number,
   changes: EventChanges,
   locale: string,
 ): Promise<void> {
-  await apiPut(apiBaseUrl, `/content/events/${id}`, buildUpdateEventForm(changes), { locale });
+  await apiPut(apiBaseUrl, `/content/events/${id}`, buildUpdateEventForm(projectId, changes), { locale });
 }
 
 /** Publishing (`is_published: 1`) or taking back to draft (`0`). */
 export async function setEventPublished(
   apiBaseUrl: string,
   id: number,
+  projectId: number,
   published: boolean,
   locale: string,
 ): Promise<void> {
-  await updateEvent(apiBaseUrl, id, { published }, locale);
+  await updateEvent(apiBaseUrl, id, projectId, { published }, locale);
 }
 
-// DELETE /content/events/:id (a soft delete)
+// DELETE /content/events/:id (a soft delete; `projectId` is the event's own)
 
-export async function deleteEvent(apiBaseUrl: string, id: number, locale: string): Promise<void> {
-  await apiDelete(apiBaseUrl, `/content/events/${id}`, undefined, { locale });
+export async function deleteEvent(apiBaseUrl: string, id: number, projectId: number, locale: string): Promise<void> {
+  await apiDelete(apiBaseUrl, `/content/events/${id}`, { project_id: projectId }, { locale });
 }

@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useScopeProjectId } from "@/src/components/ProjectScope";
 import { useApiMutation } from "@/src/hooks/useApiMutation";
 import { useApiQuery } from "@/src/hooks/useApiQuery";
+import { useProjectOptions } from "@/src/hooks/useProjectOptions";
 import { useDebouncedValue } from "@/src/hooks/useDebouncedValue";
-import { fetchProjectOptions } from "@/src/services/projects";
 import {
   assignUnitToCustomer,
   cairoToday,
@@ -29,9 +30,11 @@ type Options = {
  * the detail panel, and assigning a unit to a customer.
  */
 export function useUnitAssignmentPage({ apiBaseUrl, portalBaseUrl }: Options) {
+  const scopeProjectId = useScopeProjectId();
   const [search, setSearchValue] = useState("");
   const [exact, setExactValue] = useState(false);
-  const [projectId, setProjectIdValue] = useState<number | undefined>(undefined);
+  const [projectChoice, setProjectIdValue] = useState<number | undefined>(undefined);
+  const projectId = scopeProjectId ?? projectChoice;
   const [occupancyFilter, setOccupancyValue] = useState<ReadonlySet<string>>(new Set());
   const [statusFilter, setStatusValue] = useState<ReadonlySet<string>>(new Set());
   const [page, setPage] = useState(1);
@@ -55,12 +58,7 @@ export function useUnitAssignmentPage({ apiBaseUrl, portalBaseUrl }: Options) {
   });
 
   // Every project, inactive ones too: their assignments still list.
-  const projects = useApiQuery({
-    apiBaseUrl,
-    portalBaseUrl,
-    key: "project-options",
-    load: ({ apiBaseUrl: base, locale }) => fetchProjectOptions(base, { activeOnly: false }, locale),
-  });
+  const projects = useProjectOptions({ apiBaseUrl, portalBaseUrl, activeOnly: false });
 
   const setSearch = useCallback((value: string) => {
     setSearchValue(value);

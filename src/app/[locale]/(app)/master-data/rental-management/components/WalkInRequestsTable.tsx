@@ -56,7 +56,12 @@ export default function WalkInRequestsTable({ items, loading, busy, onView, onAc
           )}
           {items.map((request) => {
             const actions = walkInActions(request.statusId);
-            const target = { id: request.id, tenantName: request.tenantName, unitNumber: request.unitNumber };
+            const target = {
+              id: request.id,
+              projectId: request.projectId,
+              tenantName: request.tenantName,
+              unitNumber: request.unitNumber,
+            };
             return (
               <tr key={request.id} className="border-b border-gray-50 last:border-0 hover:bg-gray-50/50 transition-colors">
                 <td className="px-3 py-4 text-[11px] text-gray-900">{request.id}</td>

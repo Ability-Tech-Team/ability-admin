@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import ProductAccessNotice from "@/src/components/ProductAccessNotice";
+import { ProjectScopedContent } from "@/src/components/ProjectScope";
 import { requireProductAccess } from "@/src/lib/access";
 import { readBrowserApiConfig } from "@/src/lib/apiConfig";
 import EventsPageClient from "./components/EventsPageClient";
@@ -24,15 +25,17 @@ export default async function EventsPage({ params }: Props) {
   const t = await getTranslations("EventsContent");
 
   return (
-    <EventsPageClient
-      apiBaseUrl={apiBaseUrl}
-      portalBaseUrl={portalBaseUrl}
-      labels={{
-        searchPlaceholder: t("searchPlaceholder"),
-        exactSearch: t("exactSearch"),
-        status: t("status"),
-        addLabel: t("newEvent"),
-      }}
-    />
+    <ProjectScopedContent>
+      <EventsPageClient
+        apiBaseUrl={apiBaseUrl}
+        portalBaseUrl={portalBaseUrl}
+        labels={{
+          searchPlaceholder: t("searchPlaceholder"),
+          exactSearch: t("exactSearch"),
+          status: t("status"),
+          addLabel: t("newEvent"),
+        }}
+      />
+    </ProjectScopedContent>
   );
 }

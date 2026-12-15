@@ -1,19 +1,17 @@
 import { getTranslations } from "next-intl/server";
 import ProductAccessNotice from "@/src/components/ProductAccessNotice";
 import { requireProductAccess } from "@/src/lib/access";
+import { readBrowserApiConfig } from "@/src/lib/apiConfig";
 import AppConfigPageClient from "./components/AppConfigPageClient";
-import {
-  fetchAppConfig,
-  fetchLanguageOptions,
-  fetchDateFormatOptions,
-  fetchCurrencyOptions,
-  fetchTimezoneOptions,
-} from "@/src/services/appConfiguration";
 
 type Props = {
   params: Promise<{ locale: string }>;
 };
 
+/**
+ * Settings → App Configuration. The browser loads and saves the app's identity and settings
+ * through the API (`useAppConfigPage`), since only the browser holds the API's `access_token` cookie.
+ */
 export default async function AppConfigurationPage({ params }: Props) {
   const { locale } = await params;
   const access = await requireProductAccess(locale);
@@ -22,24 +20,16 @@ export default async function AppConfigurationPage({ params }: Props) {
     return <ProductAccessNotice access={access} locale={locale} />;
   }
 
-  const t = await getTranslations("Settings.appConfig");
-
-  const [data, languageOptions, dateFormatOptions, currencyOptions, timezoneOptions] =
-    await Promise.all([
-      fetchAppConfig(),
-      fetchLanguageOptions(),
-      fetchDateFormatOptions(),
-      fetchCurrencyOptions(),
-      fetchTimezoneOptions(),
-    ]);
+  const [t, settings, { apiBaseUrl, portalBaseUrl }] = await Promise.all([
+    getTranslations("Settings.appConfig"),
+    getTranslations("Settings"),
+    readBrowserApiConfig(),
+  ]);
 
   return (
     <AppConfigPageClient
-      data={data}
-      languageOptions={languageOptions}
-      dateFormatOptions={dateFormatOptions}
-      currencyOptions={currencyOptions}
-      timezoneOptions={timezoneOptions}
+      apiBaseUrl={apiBaseUrl}
+      portalBaseUrl={portalBaseUrl}
       labels={{
         appIdentity: t("appIdentity"),
         appNameEn: t("appNameEn"),
@@ -59,7 +49,16 @@ export default async function AppConfigurationPage({ params }: Props) {
         serviceRatings: t("serviceRatings"),
         serviceRatingsDesc: t("serviceRatingsDesc"),
         saveConfig: t("saveConfig"),
+        saving: t("saving"),
         saved: t("saved"),
+        loading: settings("loading"),
+        notSet: t("notSet"),
+        problems: {
+          missing: t("problems.missing"),
+          tooLong: t("problems.tooLong"),
+          invalid: t("problems.invalid"),
+        },
+        invalidPhone: t("problems.invalidPhone"),
       }}
     />
   );

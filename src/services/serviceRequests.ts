@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiGet, apiPost, type ApiQuery, type DownloadRequest } from "@/src/lib/apiClient";
+import { ALL_PROJECTS_ID, readProjectId } from "@/src/lib/projectQuery";
 
 /**
  * Service requests are the backend's tickets (`/admin/orders/tickets...`,
@@ -60,7 +61,7 @@ export function serviceRequestFiltersQuery({ search, exact, statusId, projectId 
     search: term,
     is_exact: term && exact ? 1 : undefined,
     status_id: statusId ?? undefined,
-    project_id: projectId ?? undefined,
+    project_id: readProjectId(projectId),
   };
 }
 
@@ -318,19 +319,21 @@ export function toServiceRequestDetail(result: unknown): ServiceRequest {
 }
 
 export async function fetchServiceRequest(apiBaseUrl: string, id: number, locale: string): Promise<ServiceRequest> {
-  const result = await apiGet(apiBaseUrl, `/orders/tickets/${id}`, {}, { locale });
+  const result = await apiGet(apiBaseUrl, `/orders/tickets/${id}`, { project_id: ALL_PROJECTS_ID }, { locale });
   return toServiceRequestDetail(result);
 }
 
-// POST /orders/tickets/:id/comments
+// POST /orders/tickets/:id/comments and /change-status name the request's project, which the API
+// finds it in (the Super Admin must name it). Its answers don't say it, so it is the list's.
 
 export async function addServiceRequestComment(
   apiBaseUrl: string,
   id: number,
+  projectId: number,
   comment: string,
   locale: string,
 ): Promise<void> {
-  await apiPost(apiBaseUrl, `/orders/tickets/${id}/comments`, { comment: comment.trim() }, { locale });
+  await apiPost(apiBaseUrl, `/orders/tickets/${id}/comments`, { project_id: projectId, comment: comment.trim() }, { locale });
 }
 
 // POST /orders/tickets/:id/change-status
@@ -344,13 +347,17 @@ export function changeStatusBody(statusId: number, rejectReason: string) {
 export async function changeServiceRequestStatus(
   apiBaseUrl: string,
   id: number,
+  projectId: number,
   statusId: number,
   rejectReason: string,
   locale: string,
 ): Promise<void> {
-  await apiPost(apiBaseUrl, `/orders/tickets/${id}/change-status`, changeStatusBody(statusId, rejectReason), {
-    locale,
-  });
+  await apiPost(
+    apiBaseUrl,
+    `/orders/tickets/${id}/change-status`,
+    { project_id: projectId, ...changeStatusBody(statusId, rejectReason) },
+    { locale },
+  );
 }
 
 

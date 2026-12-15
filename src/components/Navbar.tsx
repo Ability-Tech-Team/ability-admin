@@ -5,16 +5,10 @@ import { createPortal } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, usePathname } from "@/src/i18n/navigation";
 import { routing } from "@/src/i18n/routing";
-import {
-  BellIcon,
-  CalendarIcon,
-  ChevronDownIcon,
-  LifeBuoyIcon,
-  SearchIcon,
-} from "./icons/NavbarIcons";
+import { BellIcon, LifeBuoyIcon } from "./icons/NavbarIcons";
 import ContactSupportModal from "./ContactSupportModal";
-
-type SearchTab = "unitNumber" | "customerName" | "mobile" | "idNumber";
+import ProjectSwitcher from "./ProjectSwitcher";
+import UserMenu from "./UserMenu";
 
 type NavbarProps = {
   /** The signed-in user, from the Portal's session cookie. */
@@ -30,19 +24,6 @@ type NavbarProps = {
   apiBaseUrl?: string | null;
 };
 
-const searchTabs: SearchTab[] = ["unitNumber", "customerName", "mobile", "idNumber"];
-
-/** Up to two initials from the name's first words, e.g. "Test User" → "TU". */
-function initialsOf(name: string): string {
-  return name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => Array.from(word)[0] ?? "")
-    .join("")
-    .toUpperCase();
-}
-
 export default function Navbar({
   userName,
   userRole,
@@ -54,58 +35,13 @@ export default function Navbar({
   const t = useTranslations("Navbar");
   const locale = useLocale();
   const pathname = usePathname();
-  const [activeTab, setActiveTab] = useState<SearchTab>("unitNumber");
-  const [searchQuery, setSearchQuery] = useState("");
   const [isSupportOpen, setIsSupportOpen] = useState(false);
 
   const otherLocales = routing.locales.filter((l) => l !== locale);
 
   return (
     <header className="sticky top-0 z-10 flex h-14 items-center gap-4 bg-white px-4 shadow-sm">
-      {/* All Projects dropdown (wide screens) */}
-      <button
-        type="button"
-        className="hidden lg:flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-1.5 text-[13px] font-medium text-gray-600 hover:bg-blue-50 hover:border-blue-400 transition-colors"
-      >
-        <CalendarIcon className="h-3.5 w-3.5 text-blue-500" />
-        <span className="whitespace-nowrap">{t("allProjects")}</span>
-        <ChevronDownIcon className="h-3 w-3 text-gray-400" />
-      </button>
-
-      {/* Search tabs + input (wide screens) */}
-      <div className="hidden lg:flex items-center rounded-lg border border-gray-200 overflow-hidden">
-        {/* Tabs */}
-        <div className="flex items-center">
-          {searchTabs.map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setActiveTab(tab)}
-              aria-pressed={activeTab === tab}
-              className={`px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${
-                activeTab === tab
-                  ? "bg-blue-600 text-white"
-                  : "text-gray-500 hover:bg-blue-50"
-              }`}
-            >
-              {t(tab)}
-            </button>
-          ))}
-        </div>
-
-        {/* Search input */}
-        <div className="relative border-s border-gray-200">
-          <SearchIcon className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            aria-label={t(activeTab)}
-            placeholder={t(`searchPlaceholder_${activeTab}`)}
-            className="h-8 w-[260px] bg-[#f8fafc] ps-8 pe-3 text-[11px] text-gray-700 placeholder:text-gray-400 outline-none"
-          />
-        </div>
-      </div>
+      <ProjectSwitcher />
 
       {/* Spacer */}
       <div className="flex-1" />
@@ -173,27 +109,7 @@ export default function Navbar({
         <div className="h-8 w-px bg-gray-200" />
 
         {/* User */}
-        <button
-          type="button"
-          aria-label={userRole ? `${userName}, ${userRole}` : userName}
-          className="flex items-center gap-2 rounded-lg px-1 py-1 hover:bg-gray-50 transition-colors"
-        >
-          <div
-            aria-hidden="true"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white"
-          >
-            {initialsOf(userName)}
-          </div>
-          <div className="hidden sm:flex flex-col items-start">
-            <bdi className="text-[12px] font-semibold text-gray-800 leading-tight">
-              {userName}
-            </bdi>
-            {userRole ? (
-              <bdi className="text-[10px] text-gray-400 leading-tight">{userRole}</bdi>
-            ) : null}
-          </div>
-          <ChevronDownIcon className="h-3 w-3 text-gray-400" />
-        </button>
+        <UserMenu userName={userName} userRole={userRole} apiBaseUrl={apiBaseUrl} portalBaseUrl={portalBaseUrl} />
       </div>
 
       {/* In <body>: the sticky header's stacking context would put the menu above it. */}

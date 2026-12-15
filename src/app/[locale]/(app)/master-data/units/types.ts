@@ -14,9 +14,9 @@ export type UnitFormValues = {
 export type AddUnitProjects = {
   /** Null while loading, or when they couldn't be loaded. */
   options: { id: number; name: string }[] | null;
-  /** True when the user can't choose (the project list was refused): the form saves to the sign-in project. */
+  /** True when the user can't choose: the form saves to the project they signed in to. */
   locked: boolean;
-  /** No project can be offered: the list couldn't be loaded, or there is no sign-in project. */
+  /** No project can be offered: the list couldn't be loaded. */
   unavailable: boolean;
 };
 

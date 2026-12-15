@@ -48,3 +48,20 @@
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
 }
+
+/* A page drawn only to be printed, as a direct child of <body> (InvoicePrint): it replaces the app on paper. */
+.print-only {
+  display: none;
+}
+@media print {
+  body:has(> .print-only) > :not(.print-only) {
+    display: none !important;
+  }
+  html:has(> body > .print-only),
+  body:has(> .print-only) {
+    background: white !important;
+  }
+  .print-only {
+    display: block;
+  }
+}

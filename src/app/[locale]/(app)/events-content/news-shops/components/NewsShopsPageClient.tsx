@@ -37,6 +37,7 @@ export default function NewsShopsPageClient({ apiBaseUrl, portalBaseUrl, labels 
   };
   const formProps = {
     projectOptions,
+    ownProjectId: page.projects.ownProject ? String(page.projects.ownProject.id) : null,
     projectsFailure: page.projects.failure,
     pending: page.savePending,
     failure: page.saveFailure,
@@ -73,7 +74,7 @@ export default function NewsShopsPageClient({ apiBaseUrl, portalBaseUrl, labels 
               key={editing.id}
               article={editing}
               onDelete={() =>
-                deletion.ask({ id: editing.id, name: locale === "ar" ? editing.titleAr : editing.titleEn })
+                deletion.ask({ id: editing.id, projectId: editing.project.id, name: locale === "ar" ? editing.titleAr : editing.titleEn })
               }
               onSave={(values) => page.submitEdit(editing, values)}
             />

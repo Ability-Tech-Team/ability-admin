@@ -15,6 +15,8 @@ import { buildCreateGuidelineInput, emptyGuidelineForm } from "../utils";
 
 type Props = {
   projectOptions: ProjectChoice[];
+  /** The only project a user who can't pick one saves to; null for the Super Admin. */
+  ownProjectId: string | null;
   pending: boolean;
   failure: ApiFailure | null;
   onClose: () => void;
@@ -24,7 +26,7 @@ type Props = {
 
 const disabledClass = "disabled:cursor-not-allowed disabled:opacity-50";
 
-export default function NewGuidelineModal({ projectOptions, pending, failure, onClose, onSubmit }: Props) {
+export default function NewGuidelineModal({ projectOptions, ownProjectId, pending, failure, onClose, onSubmit }: Props) {
   const t = useTranslations("EventsContent.guidelines.newModal");
   const tErrors = useTranslations("ProjectsScreen.errors");
   // The API has no category, summary or PDF for a guideline.
@@ -33,7 +35,7 @@ export default function NewGuidelineModal({ projectOptions, pending, failure, on
   const { form, errors, update, handleSave } = useGuidelineForm({
     initial: emptyGuidelineForm,
     pending,
-    save: (values) => onSubmit(buildCreateGuidelineInput(values)),
+    save: (values) => onSubmit(buildCreateGuidelineInput({ ...values, project: values.project || ownProjectId || "" })),
   });
 
   function close() {
@@ -97,11 +99,11 @@ export default function NewGuidelineModal({ projectOptions, pending, failure, on
           <FormField label={t("project")}>
             <SelectWrapper>
               <select
-                value={form.project}
+                value={form.project || ownProjectId || ""}
                 onChange={(e) => update("project", e.target.value)}
                 className="h-9 w-full appearance-none rounded-lg border border-gray-200 ps-3 pe-10 text-[11px] text-gray-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
               >
-                <option value="">{t("allProjects")}</option>
+                {!ownProjectId && <option value="">{t("allProjects")}</option>}
                 {projectOptions.map((opt) => (
                   <option key={opt.value} value={opt.value}>{opt.label}</option>
                 ))}

@@ -43,16 +43,16 @@ export function newsToForm(article: NewsArticle): NewsFormValues {
 }
 
 /**
- * The form's projects: "All Projects", the employee's own, and the article's when the list
- * doesn't offer it (an inactive one, say). Only the Super Admin may save to "All Projects"; the
- * API refuses it for anyone else.
+ * The form's projects: "All Projects" (`allProjectsLabel`; null for anyone but the Super Admin, since
+ * the API refuses their saves there), the ones offered, and the article's when they don't include it
+ * (an inactive one, say).
  */
 export function newsProjectChoices(
   choices: ProjectChoice[],
-  allProjectsLabel: string,
+  allProjectsLabel: string | null,
   article: NewsArticle | null,
 ): ProjectChoice[] {
-  const all = [{ value: String(ALL_PROJECTS_ID), label: allProjectsLabel }, ...choices];
+  const all = allProjectsLabel === null ? choices : [{ value: String(ALL_PROJECTS_ID), label: allProjectsLabel }, ...choices];
   if (!article || all.some((choice) => choice.value === String(article.project.id))) return all;
   return [...all, { value: String(article.project.id), label: article.project.name ?? `#${article.project.id}` }];
 }
@@ -120,11 +120,13 @@ export function buildNewsInput(values: NewsFormValues): NewsInput {
   };
 }
 
-/** Only what changed, so an unchanged article isn't written again; null when nothing did. */
+/**
+ * Only what changed, so an unchanged article isn't written again; null when nothing did. The
+ * article stays in its project (the edit form doesn't let the project change).
+ */
 export function buildNewsChanges(article: NewsArticle, values: NewsFormValues): NewsChanges | null {
   const input = buildNewsInput(values);
   const changes: NewsChanges = {
-    ...(input.projectId !== article.project.id && { projectId: input.projectId }),
     ...(input.titleEn.trim() !== article.titleEn && { titleEn: input.titleEn }),
     ...(input.titleAr.trim() !== article.titleAr && { titleAr: input.titleAr }),
     ...(input.contentEn.trim() !== article.contentEn && { contentEn: input.contentEn }),

@@ -3,107 +3,88 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-import type { User } from "@/src/services/users";
-import SelectWrapper from "@/src/components/SelectWrapper";
+import ApiFailureNotice from "@/src/components/ApiFailureNotice";
 import ModalWrapper from "@/src/components/ModalWrapper";
 import CloseButton from "@/src/components/CloseButton";
-import FormField from "@/src/components/FormField";
 import ModalFooter from "@/src/components/ModalFooter";
+import type { ApiFailure } from "@/src/lib/apiFailure";
+import { useUserFormOptions } from "../hooks/useUsersPage";
+import type { User, UserFormField, UserFormProblems, UserFormValues } from "../types";
+import { checkUserForm, userForm } from "../utils";
+import UserFormFields from "./UserFormFields";
 
 type Props = {
-  projectOptions: { value: string; label: string }[];
+  apiBaseUrl: string | null;
+  portalBaseUrl: string | null;
   user: User;
+  /** The user's own project, shown but not changed: the edit's lists come from it. */
+  project: { id: number; name: string | null } | null;
+  /** Resolves true once the changes are saved. */
+  onSave: (values: UserFormValues) => Promise<boolean>;
+  saving: boolean;
+  failure: ApiFailure | null;
   onClose: () => void;
 };
 
-export default function EditUserModal({ projectOptions, user, onClose }: Props) {
+export default function EditUserModal({ apiBaseUrl, portalBaseUrl, user, project, onSave, saving, failure, onClose }: Props) {
   const t = useTranslations("UsersPermissions.editModal");
+  const tf = useTranslations("UsersPermissions.userForm");
+  const [values, setValues] = useState<UserFormValues>(() => ({
+    ...userForm(user),
+    projectId: project ? String(project.id) : "",
+  }));
+  const [problems, setProblems] = useState<UserFormProblems>({});
+  const { roles, lookups } = useUserFormOptions({ apiBaseUrl, portalBaseUrl }, project?.id ?? null);
 
-  const [form, setForm] = useState({
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    projectAccess: user.projectAccess,
-  });
-
-  function update(field: string, value: string) {
-    setForm((prev) => ({ ...prev, [field]: value }));
+  function change(field: UserFormField, value: string) {
+    setValues((previous) => ({ ...previous, [field]: value }));
+    setProblems((previous) => {
+      const next = { ...previous };
+      delete next[field];
+      return next;
+    });
   }
 
-  function handleSave() {
+  async function handleSave() {
+    const found = checkUserForm(values, "edit");
+    setProblems(found);
+    if (Object.keys(found).length > 0) return;
+    if (!(await onSave(values))) return;
     toast.success(t("userUpdated"));
     onClose();
   }
 
   return (
-    <ModalWrapper onClose={onClose} width="max-w-[480px]">
+    <ModalWrapper onClose={onClose} width="max-w-[520px]" labelledBy="edit-user-title">
       {/* Header */}
       <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4">
-        <h2 className="text-[15px] font-bold text-gray-900">{t("title")}</h2>
-        <CloseButton onClick={onClose} />
+        <h2 id="edit-user-title" className="text-[15px] font-bold text-gray-900">{t("title")}</h2>
+        <CloseButton onClick={onClose} label={t("cancel")} />
       </div>
 
       {/* Body */}
-      <div className="flex flex-col gap-4 px-6 py-5">
-        {/* Full Name + Email */}
-        <div className="grid grid-cols-2 gap-3">
-          <FormField label={t("fullName")} required>
-            <input
-              type="text"
-              value={form.name}
-              onChange={(e) => update("name", e.target.value)}
-              className="h-9 w-full rounded-lg border border-gray-200 px-3 text-[11px] text-gray-700 outline-none placeholder:text-gray-400 focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
-            />
-          </FormField>
-          <FormField label={t("email")} required>
-            <input
-              type="email"
-              value={form.email}
-              onChange={(e) => update("email", e.target.value)}
-              className="h-9 w-full rounded-lg border border-gray-200 px-3 text-[11px] text-gray-700 outline-none placeholder:text-gray-400 focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
-            />
-          </FormField>
-        </div>
-
-        {/* Role */}
-        <FormField label={t("role")} required>
-          <SelectWrapper>
-            <select
-              value={form.role}
-              onChange={(e) => update("role", e.target.value)}
-              className="h-9 w-full appearance-none rounded-lg border border-gray-200 ps-3 pe-10 text-[11px] text-gray-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
-            >
-              <option value="super-admin">{t("roles.super-admin")}</option>
-              <option value="fm-manager">{t("roles.fm-manager")}</option>
-              <option value="cms-editor">{t("roles.cms-editor")}</option>
-              <option value="operations-staff">{t("roles.operations-staff")}</option>
-              <option value="finance-manager">{t("roles.finance-manager")}</option>
-            </select>
-          </SelectWrapper>
-        </FormField>
-
-        {/* Project Access */}
-        <FormField label={t("projectAccess")} required>
-          <SelectWrapper>
-            <select
-              value={form.projectAccess}
-              onChange={(e) => update("projectAccess", e.target.value)}
-              className="h-9 w-full appearance-none rounded-lg border border-gray-200 ps-3 pe-10 text-[11px] text-gray-700 outline-none focus:border-blue-400 focus:ring-1 focus:ring-blue-400"
-            >
-              <option value="All Projects">{t("allProjects")}</option>
-              {projectOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
-          </SelectWrapper>
-        </FormField>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-6 py-5">
+        <UserFormFields
+          mode="edit"
+          values={values}
+          onChange={change}
+          problems={problems}
+          disabled={saving}
+          projects={{ options: project ? [project] : [] }}
+          roles={roles.data}
+          lookups={lookups.data}
+        />
+        {roles.failure && <ApiFailureNotice failure={roles.failure} onRetry={roles.reload} />}
+        {lookups.failure && <ApiFailureNotice failure={lookups.failure} onRetry={lookups.reload} />}
+        {failure && <ApiFailureNotice failure={failure} />}
       </div>
 
       <ModalFooter
         onCancel={onClose}
-        onConfirm={handleSave}
+        onConfirm={() => void handleSave()}
         cancelLabel={t("cancel")}
-        confirmLabel={t("saveChanges")}
+        confirmLabel={saving ? tf("saving") : t("saveChanges")}
+        confirmDisabled={saving}
       />
     </ModalWrapper>
   );

@@ -93,7 +93,7 @@ describe("phoneDirectoryQuery and fetchPhoneDirectory", () => {
     const fetchImpl = stubFetch({ total_count: 0, total_pages: 0, phone_directory: [] });
     await fetchPhoneDirectory("https://api.test/admin", { search: "desk", page: 1, limit: 20 }, "en");
     expect(fetchImpl).toHaveBeenCalledWith(
-      "https://api.test/admin/content/phone-directory?search=desk&page=1&limit=20",
+      "https://api.test/admin/content/phone-directory?search=desk&project_id=1&page=1&limit=20",
       expect.objectContaining({ method: "GET" }),
     );
   });
@@ -121,19 +121,20 @@ describe("request bodies and saves", () => {
     });
   });
 
-  it("sends only the given fields on update", () => {
-    expect(buildPhoneContactUpdateBody({ phone: "19 123" })).toEqual({ phone_number: "19123" });
+  it("sends the contact's own project and only the given fields on update", () => {
+    expect(buildPhoneContactUpdateBody(4, { phone: "19 123" })).toEqual({ project_id: 4, phone_number: "19123" });
   });
 
   it("POSTs, PUTs and DELETEs", async () => {
     const fetchImpl = stubFetch({ message: "Done", id: 9 });
     await expect(createPhoneContact("https://api.test/admin", input, "en")).resolves.toBe(9);
-    await updatePhoneContact("https://api.test/admin", 9, { published: false }, "en");
-    await deletePhoneContact("https://api.test/admin", 9, "en");
+    await updatePhoneContact("https://api.test/admin", 9, 4, { published: false }, "en");
+    await deletePhoneContact("https://api.test/admin", 9, 4, "en");
     expect(fetchImpl.mock.calls.map(([url, init]) => [url, init?.method])).toEqual([
       ["https://api.test/admin/content/phone-directory", "POST"],
       ["https://api.test/admin/content/phone-directory/9", "PUT"],
       ["https://api.test/admin/content/phone-directory/9", "DELETE"],
     ]);
+    expect(fetchImpl.mock.calls[2][1]?.body).toBe(JSON.stringify({ project_id: 4 }));
   });
 });

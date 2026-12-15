@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import ProductAccessNotice from "@/src/components/ProductAccessNotice";
+import { ProjectScopedContent } from "@/src/components/ProjectScope";
 import { requireProductAccess } from "@/src/lib/access";
 import { readBrowserApiConfig } from "@/src/lib/apiConfig";
 import NewsShopsPageClient from "./components/NewsShopsPageClient";
@@ -24,15 +25,17 @@ export default async function NewsShopsPage({ params }: Props) {
   const t = await getTranslations("EventsContent");
 
   return (
-    <NewsShopsPageClient
-      apiBaseUrl={apiBaseUrl}
-      portalBaseUrl={portalBaseUrl}
-      labels={{
-        searchPlaceholder: t("newsShops.searchPlaceholder"),
-        exactSearch: t("newsShops.exactSearch"),
-        status: t("status"),
-        addLabel: t("newsShops.newArticle"),
-      }}
-    />
+    <ProjectScopedContent>
+      <NewsShopsPageClient
+        apiBaseUrl={apiBaseUrl}
+        portalBaseUrl={portalBaseUrl}
+        labels={{
+          searchPlaceholder: t("newsShops.searchPlaceholder"),
+          exactSearch: t("newsShops.exactSearch"),
+          status: t("status"),
+          addLabel: t("newsShops.newArticle"),
+        }}
+      />
+    </ProjectScopedContent>
   );
 }

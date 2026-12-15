@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { apiGet, apiPost, apiPut, type DownloadRequest } from "@/src/lib/apiClient";
+import { readProjectId } from "@/src/lib/projectQuery";
 
 /**
  * Units, as the Community Admin API serves them (`ability-crm-api/apps/community-admin`,
@@ -133,7 +134,7 @@ function filterQuery(filter: UnitsFilter) {
   const unitNumber = filter.unitNumber.trim();
   return {
     all_units: 1,
-    project_id: filter.projectId,
+    project_id: readProjectId(filter.projectId),
     unit_number: unitNumber || undefined,
     is_exact: unitNumber && filter.exact ? 1 : undefined,
     is_active: filter.active === undefined ? undefined : filter.active ? 1 : 0,
@@ -163,9 +164,12 @@ export function unitsExportRequest(filter: UnitsFilter): DownloadRequest {
 
 // PUT /projects/units/:id
 
-/** Turns a unit on or off; it answers with a message only. */
-export async function setUnitActive(apiBaseUrl: string, unitId: number, active: boolean, locale: string) {
-  await apiPut(apiBaseUrl, `/projects/units/${unitId}`, { is_active: active ? 1 : 0 }, { locale });
+/**
+ * Turns a unit on or off; it answers with a message only. `projectId` is the unit's own, which
+ * the API finds it in (the Super Admin must name it).
+ */
+export async function setUnitActive(apiBaseUrl: string, unitId: number, projectId: number, active: boolean, locale: string) {
+  await apiPut(apiBaseUrl, `/projects/units/${unitId}`, { project_id: projectId, is_active: active ? 1 : 0 }, { locale });
 }
 
 // POST /projects/units
@@ -355,12 +359,16 @@ export function importErrorReportRequest(importId: number, projectId: number): D
 
 export const OWNED_UNIT_SEARCH_LIMIT = 10;
 
-/** Units with a current owner whose number contains `unitNumber`, across the reachable projects. */
-export async function searchOwnedUnits(apiBaseUrl: string, unitNumber: string, locale: string): Promise<Unit[]> {
+/** Units with a current owner whose number contains `unitNumber`, in one project or across the reachable ones. */
+export async function searchOwnedUnits(
+  apiBaseUrl: string,
+  { unitNumber, projectId }: { unitNumber: string; projectId: number | null },
+  locale: string,
+): Promise<Unit[]> {
   const result = await apiGet(
     apiBaseUrl,
     "/projects/units",
-    { unit_number: unitNumber.trim(), page: 1, limit: OWNED_UNIT_SEARCH_LIMIT },
+    { unit_number: unitNumber.trim(), project_id: readProjectId(projectId), page: 1, limit: OWNED_UNIT_SEARCH_LIMIT },
     { locale },
   );
   return toUnitsPage(result).units.filter((unit) => unit.owners.length > 0);

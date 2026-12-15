@@ -73,7 +73,12 @@ describe("newsDisplayDate", () => {
 
 describe("fetchNews", () => {
   it("sends only GetNewsDto's parameters, trimmed", () => {
-    expect(newsQuery({ search: "  pool ", page: 2, limit: 20 })).toEqual({ search: "pool", page: 2, limit: 20 });
+    expect(newsQuery({ search: "  pool ", projectId: 7, page: 2, limit: 20 })).toEqual({
+      search: "pool",
+      project_id: 7,
+      page: 2,
+      limit: 20,
+    });
   });
 
   it("calls GET /content/news and drops an empty search", async () => {
@@ -84,12 +89,12 @@ describe("fetchNews", () => {
     );
     vi.stubGlobal("fetch", fetchImpl);
     try {
-      await fetchNews("https://api.test/admin", { search: " ", page: 1, limit: 20 }, "ar");
+      await fetchNews("https://api.test/admin", { search: " ", projectId: null, page: 1, limit: 20 }, "ar");
     } finally {
       vi.unstubAllGlobals();
     }
     expect(fetchImpl).toHaveBeenCalledWith(
-      "https://api.test/admin/content/news?page=1&limit=20",
+      "https://api.test/admin/content/news?project_id=1&page=1&limit=20",
       expect.objectContaining({ method: "GET" }),
     );
   });
@@ -127,13 +132,17 @@ describe("buildCreateNewsForm", () => {
 });
 
 describe("buildUpdateNewsForm", () => {
-  it("sends only what changed, with the removed files as one list", () => {
-    expect(entriesOf(buildUpdateNewsForm({ published: false, newMedia: [clip], removedMediaIds: [3, 4] }))).toEqual([
+  it("sends the article's own project and only what changed, with the removed files as one list", () => {
+    expect(entriesOf(buildUpdateNewsForm(5, { published: false, newMedia: [clip], removedMediaIds: [3, 4] }))).toEqual([
+      ["project_id", "5"],
       ["is_published", "0"],
       ["deleted_media_ids", "3,4"],
       ["media", "pool.mp4"],
     ]);
-    expect(entriesOf(buildUpdateNewsForm({ titleEn: "New", newMedia: [], removedMediaIds: [] }))).toEqual([["en_title", "New"]]);
+    expect(entriesOf(buildUpdateNewsForm(5, { titleEn: "New", newMedia: [], removedMediaIds: [] }))).toEqual([
+      ["project_id", "5"],
+      ["en_title", "New"],
+    ]);
   });
 });
 
@@ -171,7 +180,7 @@ describe("saving and loading one article", () => {
   it("puts an edit to the article's route as form-data", async () => {
     const fetchImpl = stub({ message_code: "NEWS_UPDATED_SUCCESSFULLY" });
     try {
-      await updateNews("https://api.test/admin", 7, { titleEn: "New", newMedia: [], removedMediaIds: [] }, "en");
+      await updateNews("https://api.test/admin", 7, 5, { titleEn: "New", newMedia: [], removedMediaIds: [] }, "en");
     } finally {
       vi.unstubAllGlobals();
     }
@@ -181,14 +190,17 @@ describe("saving and loading one article", () => {
     );
   });
 
-  it("deletes an article", async () => {
+  it("deletes an article, naming its project", async () => {
     const fetchImpl = stub({ message_code: "NEWS_DELETED_SUCCESSFULLY" });
     try {
-      await deleteNews("https://api.test/admin", 7, "en");
+      await deleteNews("https://api.test/admin", 7, 5, "en");
     } finally {
       vi.unstubAllGlobals();
     }
-    expect(fetchImpl).toHaveBeenCalledWith("https://api.test/admin/content/news/7", expect.objectContaining({ method: "DELETE" }));
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "https://api.test/admin/content/news/7",
+      expect.objectContaining({ method: "DELETE", body: JSON.stringify({ project_id: 5 }) }),
+    );
   });
 
   it("loads one article", async () => {
@@ -198,6 +210,9 @@ describe("saving and loading one article", () => {
     } finally {
       vi.unstubAllGlobals();
     }
-    expect(fetchImpl).toHaveBeenCalledWith("https://api.test/admin/content/news/7", expect.objectContaining({ method: "GET" }));
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "https://api.test/admin/content/news/7?project_id=1",
+      expect.objectContaining({ method: "GET" }),
+    );
   });
 });
