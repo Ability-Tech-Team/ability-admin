@@ -74,7 +74,7 @@ export default function SideMenu({ notificationCount = 0, apiBaseUrl = null }: S
   const parentClass = (active: boolean) =>
     `flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors w-full ${
       active
-        ? "bg-[#083362] text-white [&_svg]:text-[#50a2ff] [&_svg]:stroke-[#50a2ff]"
+        ? "bg-castello-brown text-white [&_svg]:text-gold-600 [&_svg]:stroke-gold-600"
         : "text-white/60 hover:text-white [&_svg]:text-white/60 [&_svg]:stroke-white/60 hover:[&_svg]:text-white hover:[&_svg]:stroke-white"
     }`;
 
@@ -86,22 +86,30 @@ export default function SideMenu({ notificationCount = 0, apiBaseUrl = null }: S
       {overlay && <div aria-hidden="true" className="w-[72px] shrink-0" />}
       <aside
         onClick={collapsed ? () => setUserCollapsed(false) : undefined}
-        className={`${overlay ? "fixed inset-y-0 start-0 z-30 shadow-2xl" : "sticky top-0"} h-screen shrink-0 bg-[#062b46] text-white flex flex-col transition-[width] duration-300 overflow-hidden ${
+        className={`${overlay ? "fixed inset-y-0 start-0 z-30 shadow-2xl" : "sticky top-0"} h-screen shrink-0 bg-castello-dark text-white flex flex-col transition-[width] duration-300 overflow-hidden ${
           collapsed ? "w-[72px] cursor-pointer" : "w-[250px]"
         }`}
       >
 
-        {/* Logo */}
+        {/* Logo: Castello Development's shield, with its name when open */}
         <div className="flex items-center gap-3 px-4 py-5 ps-5">
-          <div className="h-10 w-10 shrink-0 rounded-xl bg-white flex items-center justify-center overflow-hidden">
+          {collapsed ? (
             <Image
-              src="/ability-logo.png"
-              alt="Ability Tech"
-              width={32}
-              height={32}
-              className="h-8 w-8 object-contain"
+              src="/brand/castello-mark.png"
+              alt="Castello Development"
+              width={206}
+              height={226}
+              className="h-9 w-auto shrink-0 object-contain"
             />
-          </div>
+          ) : (
+            <Image
+              src="/brand/castello-logo.png"
+              alt="Castello Development"
+              width={282}
+              height={94}
+              className="h-10 w-auto shrink-0 object-contain"
+            />
+          )}
           {!collapsed && (
             <span className="text-xs font-semibold leading-tight whitespace-nowrap">
               {t("adminPanel")}
@@ -160,7 +168,7 @@ export default function SideMenu({ notificationCount = 0, apiBaseUrl = null }: S
                               {t(child.key)}
                             </span>
                             {badge && (
-                              <span className="ms-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-500 px-1.5 text-[10px] font-bold leading-none text-white">
+                              <span className="ms-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-600 px-1.5 text-[10px] font-bold leading-none text-white">
                                 {badge}
                               </span>
                             )}
@@ -184,7 +192,7 @@ export default function SideMenu({ notificationCount = 0, apiBaseUrl = null }: S
                             key={child.key}
                             href={child.href}
                             aria-current={childActive ? "page" : undefined}
-                            className={`${childClass} group ${childActive ? "bg-[#083362]/50" : ""}`}
+                            className={`${childClass} group ${childActive ? "bg-castello-brown/50" : ""}`}
                           >
                             {childContent}
                           </Link>
@@ -202,7 +210,7 @@ export default function SideMenu({ notificationCount = 0, apiBaseUrl = null }: S
                 <span className="relative">
                   <Icon className="h-4 w-4 shrink-0" />
                   {item.key === "notifications" && notificationCount > 0 && (
-                    <span className="absolute -top-1.5 -end-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-500 px-1 text-[10px] font-bold leading-none text-white">
+                    <span className="absolute -top-1.5 -end-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-600 px-1 text-[10px] font-bold leading-none text-white">
                       {notificationCount}
                     </span>
                   )}

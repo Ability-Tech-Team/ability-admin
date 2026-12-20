@@ -15,9 +15,9 @@ export const complaintStatusKeys: Record<number, string> = {
   [COMPLAINT_STATUS.rejected]: "rejected",
 };
 
-/** Badge colours: in progress blue, rejected red, open and resolved green. */
+/** Badge colours: in progress indigo, rejected red, open and resolved green. */
 export function complaintStatusStyle(statusId: number): string {
-  if (statusId === COMPLAINT_STATUS.inProgress) return "border-blue-300 text-blue-600";
+  if (statusId === COMPLAINT_STATUS.inProgress) return "border-indigo-300 text-indigo-600";
   if (statusId === COMPLAINT_STATUS.rejected) return "border-red-300 text-red-500";
   return "border-emerald-300 text-emerald-600";
 }

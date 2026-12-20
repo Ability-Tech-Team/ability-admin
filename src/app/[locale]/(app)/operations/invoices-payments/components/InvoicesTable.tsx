@@ -31,7 +31,7 @@ const avatarColors = [
 ];
 
 const headerCell =
-  "px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]";
+  "px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500";
 
 const rowAction =
   "text-[11px] rounded px-1.5 py-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400";

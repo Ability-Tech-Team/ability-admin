@@ -17,7 +17,7 @@ type CustomerProfileProps = {
   onShowAttachments: () => void;
 };
 
-const typeBadgeClass = "border border-[#bedbff] bg-[#eff6ff] text-[#1447e6]";
+const typeBadgeClass = "border border-blue-200 bg-blue-50 text-blue-700";
 const none = "—";
 
 export default function CustomerProfile({ customer: row, detail, onClose, onEdit, onDelete, onShowAttachments }: CustomerProfileProps) {

@@ -11,7 +11,7 @@ type Props = {
   viewAllHref?: string;
 };
 
-const avatarBg = "bg-[#f1f5f9]";
+const avatarBg = "bg-gray-100";
 
 export default function ProjectsOverview({
   data,

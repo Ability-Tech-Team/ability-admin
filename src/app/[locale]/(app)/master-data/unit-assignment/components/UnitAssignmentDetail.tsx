@@ -20,7 +20,7 @@ type UnitAssignmentDetailProps = {
   onClose: () => void;
 };
 
-const ownerBadgeClass = "bg-[#eff6ff] border border-[#bedbff] text-[#1447e6]";
+const ownerBadgeClass = "bg-blue-50 border border-blue-200 text-blue-700";
 const tenantBadgeClass = "bg-[#f5f3ff] border border-[#ddd6ff] text-[#7008e9]";
 const activeBadgeClass = "bg-green-50 border border-green-200 text-green-600";
 const inactiveBadgeClass = "bg-gray-50 border border-gray-200 text-gray-500";

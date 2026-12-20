@@ -11,8 +11,8 @@ type StatusCardsProps = {
 };
 
 const cards = [
-  { key: "open", colorClass: "border-blue-200 bg-blue-50/50", textColor: "text-blue-600", labelColor: "text-blue-600" },
-  { key: "inProgress", colorClass: "border-blue-200 bg-blue-50/50", textColor: "text-blue-600", labelColor: "text-blue-600" },
+  { key: "open", colorClass: "border-indigo-200 bg-indigo-50/50", textColor: "text-indigo-600", labelColor: "text-indigo-600" },
+  { key: "inProgress", colorClass: "border-indigo-200 bg-indigo-50/50", textColor: "text-indigo-600", labelColor: "text-indigo-600" },
   { key: "critical", colorClass: "border-red-200 bg-red-50/50", textColor: "text-red-600", labelColor: "text-red-600" },
   { key: "overdueSla", colorClass: "border-orange-200 bg-orange-50/50", textColor: "text-orange-600", labelColor: "text-orange-600" },
 ] as const;

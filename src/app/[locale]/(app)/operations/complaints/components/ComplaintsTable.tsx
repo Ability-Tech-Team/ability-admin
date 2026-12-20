@@ -14,7 +14,7 @@ type Props = {
   onSelect: (complaint: Complaint) => void;
 };
 
-const headerClass = "px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]";
+const headerClass = "px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500";
 
 export default function ComplaintsTable({ data, loading, page, onPageChange, onSelect }: Props) {
   const t = useTranslations("Operations");

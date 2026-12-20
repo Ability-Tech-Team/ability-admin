@@ -327,7 +327,7 @@ function DonutRing({ value, color }: { value: number; color: string }) {
     <div className="relative">
       <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
         {/* Track */}
-        <circle cx={center} cy={center} r={radius} fill="none" stroke="#f1f5f9" strokeWidth={stroke} />
+        <circle cx={center} cy={center} r={radius} fill="none" stroke="#f5f5f5" strokeWidth={stroke} />
         {/* Value arc */}
         <circle
           cx={center}

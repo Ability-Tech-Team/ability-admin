@@ -68,7 +68,7 @@ export default function NotificationsTabs({ apiBaseUrl, portalBaseUrl }: Props) 
                 className={`rounded-full px-1.5 py-1 text-[10.5px] font-medium leading-none ${
                   isActive
                     ? "bg-blue-50 text-blue-600"
-                    : "bg-[#e2e8f0] text-gray-400"
+                    : "bg-gray-200 text-gray-400"
                 }`}
               >
                 {sentBadge}

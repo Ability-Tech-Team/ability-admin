@@ -20,8 +20,8 @@ type FamilyMembersTableProps = {
   footer: React.ReactNode;
 };
 
-const idBadgeClass = "border border-[#bedbff] bg-[#eff6ff] text-[#1447e6]";
-const headClass = "px-2 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]";
+const idBadgeClass = "border border-blue-200 bg-blue-50 text-blue-700";
+const headClass = "px-2 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500";
 const none = "—";
 
 const statusClass: Record<string, string> = {

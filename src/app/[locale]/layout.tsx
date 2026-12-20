@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Cairo } from "next/font/google";
+import { Open_Sans, Cairo } from "next/font/google";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -7,7 +7,8 @@ import { getLocaleDirection, routing } from "@/src/i18n/routing";
 import { Toaster } from "sonner";
 import "../globals.css";
 
-const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
+// Castello Development's typeface; Arabic keeps Cairo, since Open Sans has no Arabic letters.
+const openSans = Open_Sans({ subsets: ["latin"], display: "swap", variable: "--font-open-sans" });
 const cairo = Cairo({ subsets: ["arabic"], display: "swap", variable: "--font-cairo" });
 
 type Props = {
@@ -37,7 +38,7 @@ export default async function LocaleLayout({ children, params }: Props) {
 
   return (
     <html lang={locale} dir={getLocaleDirection(locale)}>
-      <body className={`${inter.variable} ${cairo.variable} ${locale === "ar" ? cairo.className : inter.className}`}>
+      <body className={`${openSans.variable} ${cairo.variable} ${locale === "ar" ? cairo.className : openSans.className}`}>
         <NextIntlClientProvider>
           {children}
           <Toaster position="bottom-center" richColors />

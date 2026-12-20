@@ -27,7 +27,7 @@ const qrStatusBadge: Record<string, string> = {
   revoked: "border-red-300 bg-red-50 text-red-500",
 };
 
-const headClass = "px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]";
+const headClass = "px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500";
 const none = "—";
 
 export default function GuestInvitationsTable({ invitations, loading, onView, footer }: Props) {

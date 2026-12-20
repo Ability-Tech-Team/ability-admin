@@ -14,7 +14,7 @@ type Props = {
   onAction: (dialog: RentalDialog) => void;
 };
 
-const headCell = "px-2 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]";
+const headCell = "px-2 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500";
 
 export default function ReservationsTable({ items, loading, busy, onView, onAction }: Props) {
   const t = useTranslations("MasterData");

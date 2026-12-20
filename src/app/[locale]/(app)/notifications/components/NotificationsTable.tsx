@@ -47,28 +47,28 @@ export default function NotificationsTable({ data, loading, page, onPageChange }
         </colgroup>
         <thead>
           <tr className="border-b border-gray-100">
-            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]">
+            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500">
               {t("columns.notification")}
             </th>
-            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]">
+            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500">
               {t("columns.type")}
             </th>
-            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]">
+            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500">
               {t("columns.project")}
             </th>
-            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]">
+            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500">
               {t("columns.audience")}
             </th>
-            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]">
+            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500">
               {t("columns.status")}
             </th>
-            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]">
+            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500">
               {t("columns.reach")}
             </th>
-            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]">
+            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500">
               {t("columns.created")}
             </th>
-            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]" />
+            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500" />
           </tr>
         </thead>
         <tbody className={loading ? "opacity-60" : ""}>

@@ -17,11 +17,11 @@ type ProjectsTableProps = {
   togglingId: number | null;
 };
 
-const typeBadgeClass = "border border-[#bedbff] bg-[#eff6ff] text-[#1447e6]";
+const typeBadgeClass = "border border-blue-200 bg-blue-50 text-blue-700";
 
 const avatarClass = "bg-blue-100 text-blue-600";
 
-const headClass = "px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]";
+const headClass = "px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500";
 
 export default function ProjectsTable({
   data,

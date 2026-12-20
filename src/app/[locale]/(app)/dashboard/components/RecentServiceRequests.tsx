@@ -13,7 +13,7 @@ type Props = {
 
 /** By the backend's ticket status ids (`ticketStatusEnums`); the label is the API's own. */
 const statusStyle: Record<number, string> = {
-  1: "border-blue-200 bg-blue-50 text-blue-600", // created
+  1: "border-violet-200 bg-violet-50 text-violet-600", // created
   2: "border-sky-200 bg-sky-50 text-sky-600", // paid
   3: "border-yellow-200 bg-yellow-50 text-yellow-600", // confirmed
   4: "border-indigo-200 bg-indigo-50 text-indigo-600", // in progress

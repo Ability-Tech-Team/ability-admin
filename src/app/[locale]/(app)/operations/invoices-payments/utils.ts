@@ -21,7 +21,7 @@ export type StatusLook = { badge: string; dot: string };
 const neutral: StatusLook = { badge: "border-gray-300 bg-gray-50 text-gray-600", dot: "bg-gray-400" };
 const waiting: StatusLook = { badge: "border-yellow-300 bg-yellow-50 text-yellow-600", dot: "bg-yellow-500" };
 const paid: StatusLook = { badge: "border-emerald-300 bg-emerald-50 text-emerald-600", dot: "bg-emerald-500" };
-const partly: StatusLook = { badge: "border-blue-300 bg-blue-50 text-blue-600", dot: "bg-blue-500" };
+const partly: StatusLook = { badge: "border-indigo-300 bg-indigo-50 text-indigo-600", dot: "bg-indigo-500" };
 const stopped: StatusLook = { badge: "border-red-300 bg-red-50 text-red-500", dot: "bg-red-500" };
 const requested: StatusLook = { badge: "border-orange-300 bg-orange-50 text-orange-600", dot: "bg-orange-500" };
 

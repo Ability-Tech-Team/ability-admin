@@ -19,7 +19,7 @@ type UnitsTableProps = {
   togglingId: number | null;
 };
 
-const contractBadgeClass = "border border-[#bedbff] bg-[#eff6ff] text-[#1447e6]";
+const contractBadgeClass = "border border-blue-200 bg-blue-50 text-blue-700";
 
 export default function UnitsTable({ data, loading, failed, page, pageSize, onPageChange, onToggle, togglingId }: UnitsTableProps) {
   const t = useTranslations("MasterData");
@@ -35,12 +35,12 @@ export default function UnitsTable({ data, loading, failed, page, pageSize, onPa
       <table className="w-full" aria-busy={loading}>
         <thead>
           <tr className="border-b border-gray-100">
-            <th className="px-5 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]">{t("columns.unitId")}</th>
-            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]">{t("columns.unitNumber")}</th>
-            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]">{t("columns.projectBuilding")}</th>
-            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]">{t("columns.currentOwner")}</th>
-            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]">{t("columns.contract")}</th>
-            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]">{t("columns.status")}</th>
+            <th className="px-5 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500">{t("columns.unitId")}</th>
+            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500">{t("columns.unitNumber")}</th>
+            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500">{t("columns.projectBuilding")}</th>
+            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500">{t("columns.currentOwner")}</th>
+            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500">{t("columns.contract")}</th>
+            <th className="px-4 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500">{t("columns.status")}</th>
           </tr>
         </thead>
         <tbody>
@@ -85,7 +85,7 @@ export default function UnitsTable({ data, loading, failed, page, pageSize, onPa
                       </div>
                       <span className="text-[11px] text-gray-700">{owner.name}</span>
                       {others.length > 0 && (
-                        <span className="rounded-full bg-[#eff6ff] px-1.5 py-0.5 text-[9px] font-bold text-[#1447e6]">
+                        <span className="rounded-full bg-blue-50 px-1.5 py-0.5 text-[9px] font-bold text-blue-700">
                           +{others.length}
                         </span>
                       )}

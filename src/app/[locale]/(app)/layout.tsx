@@ -46,7 +46,7 @@ export default async function AppLayout({ children, params }: Props) {
       sessionProject={sessionProject}
       owner={projectScopeOwner(session)}
     >
-      <div className="flex min-h-screen bg-[#f1f5f9]">
+      <div className="flex min-h-screen bg-gray-100">
         <SideMenu apiBaseUrl={browserApiUrl} />
         <div className="flex-1 min-w-0 flex flex-col">
           <Navbar

@@ -23,10 +23,10 @@ type UnitAssignmentTableProps = {
   endingId: number | null;
 };
 
-const ownerBadgeClass = "border border-[#bedbff] bg-[#eff6ff] text-[#1447e6]";
+const ownerBadgeClass = "border border-blue-200 bg-blue-50 text-blue-700";
 const tenantBadgeClass = "border border-[#ddd6ff] bg-[#f5f3ff] text-[#7008e9]";
-const countBadgeClass = "bg-[#eff6ff] text-[#1447e6]";
-const headClass = "px-2 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-[#627892]";
+const countBadgeClass = "bg-blue-50 text-blue-700";
+const headClass = "px-2 py-3 text-start text-[11px] font-semibold uppercase tracking-wider text-gray-500";
 
 export default function UnitAssignmentTable({ data, loading, page, onPageChange, onView, onEnd, endingId }: UnitAssignmentTableProps) {
   const t = useTranslations("MasterData");

@@ -13,9 +13,9 @@ export const ticketStatusKeys: Record<number, string> = {
   [TICKET_STATUS.rejected]: "rejected",
 };
 
-/** Badge colours: in progress blue, rejected red, the rest green (open or finished). */
+/** Badge colours: in progress indigo, rejected red, the rest green (open or finished). */
 export function ticketStatusStyle(statusId: number): { border: string; text: string } {
-  if (statusId === TICKET_STATUS.inProgress) return { border: "border-blue-300", text: "text-blue-600" };
+  if (statusId === TICKET_STATUS.inProgress) return { border: "border-indigo-300", text: "text-indigo-600" };
   if (statusId === TICKET_STATUS.rejected) return { border: "border-red-300", text: "text-red-500" };
   return { border: "border-emerald-300", text: "text-emerald-600" };
 }
