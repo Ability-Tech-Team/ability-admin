@@ -58,7 +58,14 @@ the workspace instead of assuming it exists.
   shows it); App Configuration saves the app's name and support email to the
   branding and everything else to `/admin/app-settings` (support phone,
   language and localization, and the community app's switches, which the
-  mobile API enforces; Super Admin only, shared with Ability CRM). Screens
+  mobile API enforces; Super Admin only, shared with Ability CRM). Since
+  2026-12-28 Rental Management is the admin panel design's three tabs: Rental
+  Requests (the walk-in requests, their review, approve and reject, and Add
+  Rent on Unit), Rental Configuration (the top bar's project's request form
+  and Face ID, `GET`/`PUT /admin/rentals/settings`, on the backend's `dev`),
+  and Face ID Review (the accepted requests, `rental_status=2`, with each
+  one's photos; each person's photos are approved or rejected with
+  `POST /admin/rentals/walk-in-requests/:id/photo-verification`). Reservations were dropped by the user's choice. Screens
   with no admin routes at all still show sample data: Roles & Permissions,
   Audit Log and Notification Templates (`src/services/*.ts` marked
   `TODO: replace with real API call`).
@@ -81,8 +88,8 @@ the workspace instead of assuming it exists.
   (`src/lib/projectQuery.ts`), the top bar's project or 1 for every project;
   one record's read sends 1. Edits, deletes and actions send the record's own
   project (never 1, except "All projects" content), and content stays in its
-  project, so edit forms disable the project. Customers and reservations use
-  the list's project, or else their detail's. Service requests' answers don't
+  project, so edit forms disable the project. Customers use the list's
+  project, or else their detail's; rental requests use their own. Service requests' answers don't
   say their project, so with every project shown their comment and status
   change stay disabled until a project is chosen. Anyone but the Super Admin
   always gets their sign-in project, whatever is sent. The app reads its API address from the sign-in and has the local

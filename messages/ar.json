@@ -17,7 +17,9 @@
     "customers": "العملاء",
     "unitAssignment": "تخصيص الوحدات",
     "familyMembers": "أفراد العائلة",
-    "rentalManagement": "إدارة الإيجارات",
+    "rentalRequests": "طلبات الإيجار",
+    "rentalConfiguration": "إعدادات الإيجار",
+    "faceIdReview": "مراجعة بصمة الوجه",
     "operations": "العمليات",
     "serviceRequests": "طلبات الخدمة",
     "complaints": "الشكاوى",
@@ -1418,10 +1420,18 @@
     }
   },
   "RentalsScreen": {
-    "viewsLabel": "قوائم الإيجارات",
-    "views": {
-      "reservations": "الحجوزات",
-      "walkIns": "طلبات الإيجار المباشرة"
+    "notAvailableYet": "غير متاح بعد",
+    "projectsUnavailable": "تعذّر تحميل المشروعات، لذا لا يمكن اختيار مشروع.",
+    "pages": {
+      "label": "إدارة الإيجارات",
+      "requests": "طلبات الإيجار",
+      "configuration": "إعدادات الإيجار",
+      "faceIdReview": "مراجعة بصمة الوجه"
+    },
+    "requestTabsLabel": "قوائم طلبات الإيجار",
+    "tabs": {
+      "all": "كل الطلبات",
+      "needsReview": "تحتاج إلى مراجعة"
     },
     "searchBy": "البحث حسب",
     "searchPlaceholder": "ابحث…",
@@ -1429,100 +1439,256 @@
       "customer_name": "اسم المستأجر",
       "unit_number": "رقم الوحدة",
       "id_number": "رقم الهوية / جواز السفر",
-      "mobile_number": "رقم الجوال"
+      "id": "رقم الطلب"
     },
-    "allStatuses": "كل الحالات",
-    "allProjects": "كل المشروعات",
-    "allSources": "كل المصادر",
-    "projectsUnavailable": "تعذّر تحميل المشروعات، لذا لا يمكن اختيار مشروع.",
-    "notAvailableYet": "غير متاح بعد",
-    "reservationStatuses": {
-      "1": "في انتظار تحصيل الرسوم",
-      "2": "نشط",
-      "3": "منتهٍ",
-      "4": "ملغى",
-      "5": "مُنهى قبل موعده"
+    "filters": {
+      "status": "حالة الطلب",
+      "allStatuses": "كل الحالات",
+      "statusLocked": "تعرض «تحتاج إلى مراجعة» الطلبات المقبولة",
+      "source": "المصدر",
+      "allSources": "كل المصادر",
+      "project": "المشروع",
+      "allProjects": "كل المشروعات"
     },
-    "walkInStatuses": {
+    "statuses": {
       "1": "قيد الانتظار",
       "2": "مقبول",
       "3": "مرفوض",
       "4": "الوحدة محجوزة"
     },
-    "walkInSources": {
+    "sources": {
       "1": "وسيط",
       "2": "مستأجر",
       "3": "تطبيق المجتمع"
     },
-    "idTypes": {
-      "1": "جواز سفر",
-      "2": "بطاقة الرقم القومي"
-    },
+    "printRc": "طباعة RC",
+    "import": "استيراد",
+    "export": "تصدير",
+    "refresh": "تحديث",
+    "addRental": "إضافة إيجار على وحدة",
     "columns": {
-      "mobile": "الجوال",
-      "requestId": "رقم الطلب"
+      "requestNo": "رقم الطلب",
+      "tenant": "المستأجر",
+      "unit": "الوحدة",
+      "dates": "مدة الإيجار",
+      "status": "حالة الطلب",
+      "faceId": "بصمة الوجه",
+      "source": "المصدر",
+      "actions": "الإجراءات"
     },
-    "loading": "جارٍ تحميل الإيجارات…",
-    "emptyReservations": "لا توجد حجوزات مطابقة.",
-    "emptyWalkIns": "لا توجد طلبات مباشرة مطابقة.",
-    "actions": {
-      "checkIn": "تسجيل الدخول",
-      "checkOut": "تسجيل الخروج",
-      "extend": "تمديد",
-      "terminate": "إنهاء",
-      "cancel": "إلغاء الإيجار"
+    "loading": "جارٍ تحميل طلبات الإيجار…",
+    "empty": "لا توجد طلبات إيجار مطابقة.",
+    "reviewRequest": "مراجعة الطلب",
+    "reviewFaceId": "مراجعة بصمة الوجه",
+    "view": "عرض",
+    "faceReview": {
+      "title": "قائمة مراجعة بصمة الوجه",
+      "description": "راجع حالات عدم التطابق والطلبات المُرسلة للتحقق اليدوي.",
+      "emptyTitle": "قائمة مراجعة بصمة الوجه فارغة",
+      "emptyDescription": "ستظهر هنا المحاولات الجديدة التي لم تتطابق أو أُرسلت للمراجعة اليدوية.",
+      "verified": "تم التحقق من صور {name}",
+      "unverified": "لم تعد صور {name} مُتحقَّقًا منها"
     },
-    "dialogs": {
-      "checkIn": "تسجيل دخول {tenant} في الوحدة {unit}؟ يصبح الإيجار نشطًا.",
-      "cancel": "إلغاء إيجار {tenant} للوحدة {unit}؟ لا يمكن التراجع عن ذلك.",
-      "extend": "اختر تاريخ الانتهاء الجديد لإيجار {tenant} للوحدة {unit}. يجب أن يكون بعد تاريخ الانتهاء الحالي.",
-      "checkOut": "تسجيل خروج {tenant} من الوحدة {unit}. ينتهي الإيجار.",
-      "terminate": "إنهاء إيجار {tenant} للوحدة {unit} قبل موعده. لا يمكن التراجع عن ذلك.",
-      "accept": "قبول طلب {tenant}؟ يصبح حجزًا على الوحدة {unit}.",
-      "reject": "رفض طلب {tenant} للوحدة {unit}؟",
-      "rating": "تقييم المستأجر (من 1 إلى 5)",
-      "penalty": "مبلغ الغرامة (اختياري)",
-      "newEndDate": "تاريخ الانتهاء الجديد",
-      "reason": "السبب",
-      "back": "رجوع",
-      "confirm": "تأكيد",
-      "sending": "جارٍ الإرسال…",
-      "problems": {
-        "rating": "اختر تقييمًا من 1 إلى 5.",
-        "penalty": "أدخل غرامة قيمتها 0 أو أكثر، أو اتركها فارغة.",
-        "newEndDate": "اختر تاريخ الانتهاء الجديد.",
-        "reason": "أدخل السبب."
-      }
+    "photoStatus": {
+      "verified": "تم التحقق",
+      "verifiedAt": "تم التحقق {date}",
+      "notVerified": "لم يتم التحقق"
     },
-    "detail": {
+    "review": {
+      "title": "طلب إيجار",
+      "titleReview": "مراجعة الطلب",
+      "titleFaceReview": "مراجعة بصمة الوجه",
       "close": "إغلاق",
       "loading": "جارٍ التحميل…",
-      "period": "من {start} إلى {end}",
-      "rentalCompany": "شركة التأجير",
-      "signDate": "تاريخ التوقيع",
-      "accessCard": "بطاقة الدخول",
-      "totalTenants": "عدد المستأجرين",
-      "rating": "تقييم المستأجر",
-      "terminationReason": "سبب الإنهاء",
-      "penalty": "الغرامة",
-      "notes": "ملاحظات",
+      "requestDetails": "تفاصيل الطلب",
+      "unit": "الوحدة",
+      "dates": "مدة الإيجار",
+      "source": "المصدر",
       "delegate": "المندوب",
+      "rentalCompany": "شركة التأجير",
       "rejectReason": "سبب الرفض",
-      "relatives": "الأقارب"
+      "notes": "ملاحظات",
+      "notProvided": "غير مُقدَّم",
+      "tenants": "المستأجرون ({count})",
+      "selectTenantHint": "اختر مستأجرًا لمراجعة بياناته وملفاته.",
+      "selectTenant": "اختيار المستأجر",
+      "primaryTenant": "المستأجر الرئيسي",
+      "additionalTenant": "مستأجر إضافي",
+      "attachmentCount": "{count, plural, =0 {لا مرفقات} one {مرفق واحد} two {مرفقان} few {# مرفقات} many {# مرفقًا} other {# مرفق}}",
+      "idNumber": "رقم الهوية / جواز السفر",
+      "mobile": "رقم الموبايل",
+      "relationship": "صلة القرابة",
+      "email": "البريد الإلكتروني",
+      "tenantLabel": "المستأجر {number}: {name}",
+      "tenantHeading": "المستأجر {number} · {role}",
+      "identityDocuments": "مستندات الهوية ({count})",
+      "slots": {
+        "front": "البطاقة الشخصية — الوجه الأمامي",
+        "back": "البطاقة الشخصية — الوجه الخلفي",
+        "passport": "جواز السفر — صفحة الصورة"
+      },
+      "faceId": "التحقق ببصمة الوجه",
+      "capturedSelfie": "صورة الوجه الملتقطة",
+      "verifyHint": "قارن صورة الوجه بصور الهوية، وسجّل الشخص على البوابات، ثم وافق.",
+      "noFacePhoto": "لم تُرسل صورة للوجه.",
+      "approvePhotos": "الموافقة على صور {name}",
+      "rejectPhotos": "رفض صور {name}",
+      "alreadyVerified": "تم التحقق من هذه الصور بالفعل",
+      "notVerifiedYet": "لم يتم التحقق من هذه الصور، فلا يوجد ما يُرفض",
+      "supportingAttachments": "مرفقات داعمة",
+      "vehicles": "بيانات المركبة",
+      "noVehicles": "لم تُقدَّم بيانات مركبة.",
+      "vehicleNumber": "المركبة {number}",
+      "vehicle": {
+        "brand": "ماركة المركبة",
+        "model": "طراز المركبة",
+        "plateText": "حروف اللوحة",
+        "plateNumber": "رقم اللوحة"
+      },
+      "vehicleAttachments": "المرفقات",
+      "none": "لا يوجد",
+      "otherAttachments": "مرفقات أخرى",
+      "open": "فتح",
+      "openFile": "فتح {name}",
+      "previewUnavailable": "المعاينة غير متاحة. افتح الملف لعرضه.",
+      "reject": "رفض",
+      "approve": "قبول",
+      "sending": "جارٍ الإرسال…"
+    },
+    "reject": {
+      "title": "رفض طلب الإيجار",
+      "description": "الطلب {id} من {tenant} للوحدة {unit}. يُبلَّغ المستأجر بالسبب.",
+      "reason": "سبب الرفض",
+      "reasonPlaceholder": "اشرح سبب رفض هذا الطلب…",
+      "problems": {
+        "reason": "سبب الرفض مطلوب.",
+        "reasonTooLong": "لا يتجاوز السبب {max} حرفًا."
+      },
+      "cancel": "إلغاء",
+      "sending": "جارٍ الإرسال…",
+      "submit": "رفض الطلب"
     },
     "add": {
+      "title": "إضافة إيجار على وحدة",
+      "project": "المشروع",
       "chooseProject": "اختر مشروعًا",
+      "unit": "الوحدة",
       "chooseUnit": "اختر وحدة",
       "unitsLoading": "جارٍ تحميل الوحدات…",
       "noUnits": "لا توجد في هذا المشروع وحدة يمكن تأجيرها الآن.",
-      "saved": "{count, plural, zero {لم يُضف أي إيجار.} one {أُضيف الإيجار.} two {أُضيف إيجاران.} few {أُضيفت # إيجارات.} many {أُضيف # إيجارًا.} other {أُضيف # إيجار.}}",
+      "fee": "قيمة الرسوم (جنيه مصري)",
+      "startDate": "الإيجار من",
+      "endDate": "الإيجار إلى",
+      "settingsLoading": "جارٍ تحميل نموذج الإيجار الخاص بالمشروع…",
+      "tenants": "المستأجرون",
+      "primaryTenant": "المستأجر {number} · المستأجر الرئيسي",
+      "additionalTenant": "المستأجر {number} · مستأجر إضافي",
+      "tenantName": "اسم المستأجر",
+      "idNumber": "رقم الهوية / جواز السفر",
+      "mobile": "رقم الموبايل",
+      "idType": "نوع الهوية / جواز السفر",
+      "idTypes": {
+        "1": "جواز سفر",
+        "2": "بطاقة الرقم القومي"
+      },
+      "relationship": "صلة القرابة",
+      "relationshipPlaceholder": "زوج، ابن، ابنة…",
+      "identityRequired": "مرفقات الهوية المطلوبة للمستأجر {number}",
+      "identityOptional": "مرفقات الهوية الاختيارية للمستأجر {number}",
+      "slots": {
+        "front": "البطاقة الشخصية — الوجه الأمامي",
+        "back": "البطاقة الشخصية — الوجه الخلفي",
+        "passport": "جواز السفر — صفحة الصورة"
+      },
+      "selectedFile": "المحدد: {name}",
+      "removeFile": "إزالة",
+      "removeTenant": "إزالة المستأجر {number}",
+      "addTenant": "إضافة مستأجر",
+      "vehicles": "بيانات المركبة (اختياري)",
+      "addVehicle": "إضافة مركبة",
+      "noVehicles": "لم تُضف مركبات.",
+      "vehicleNumber": "المركبة {number}",
+      "vehicle": {
+        "brand": "ماركة المركبة",
+        "model": "طراز المركبة",
+        "plate": "حروف اللوحة - رقم اللوحة",
+        "plateText": "حروف اللوحة",
+        "plateNumber": "رقم اللوحة",
+        "attachments": "المرفقات"
+      },
+      "vehicleFiles": "مرفقات المركبة {number}",
+      "chooseFiles": "اختر الملفات أو اسحبها وأفلتها هنا",
+      "removeNamedFile": "إزالة {name}",
+      "removeVehicle": "إزالة المركبة {number}",
       "problems": {
-        "required": "املأ الحقول المطلوبة.",
-        "idNumberLength": "يجب أن يتكون رقم الهوية / جواز السفر من 8 إلى 14 حرفًا.",
-        "endBeforeStart": "يجب أن يكون تاريخ الانتهاء بعد تاريخ البدء.",
-        "noRentalCompany": "لا توجد شركة تأجير لهذه الوحدة، لذا لا يمكن تأجيرها من هنا."
-      }
+        "required": "اختر المشروع والوحدة وأدخل مدة الإيجار.",
+        "endBeforeStart": "يجب أن يكون تاريخ «الإيجار إلى» بعد تاريخ «الإيجار من».",
+        "noRentalCompany": "لا توجد شركة تأجير لهذه الوحدة، لذا لا يمكن تأجيرها هنا.",
+        "tenantRequired": "أدخل الاسم ورقم الهوية أو جواز السفر للمستأجر {tenant}.",
+        "idNumberLength": "يجب أن يتكون رقم الهوية / جواز السفر للمستأجر {tenant} من 8 إلى 14 حرفًا.",
+        "duplicateIdNumber": "رقم الهوية / جواز السفر للمستأجر {tenant} مكرر لمستأجر آخر.",
+        "identityFile": "أرفق {slot} للمستأجر {tenant}.",
+        "vehicleIncomplete": "أدخل الماركة والطراز وحروف اللوحة ورقمها للمركبة {vehicle}، أو أزلها.",
+        "plateText": "لا تتجاوز حروف لوحة المركبة {vehicle} خمسة أحرف.",
+        "plateNumber": "يجب أن يكون رقم لوحة المركبة {vehicle} عددًا صحيحًا."
+      },
+      "bookingNote": "يُحجز الإيجار على الوحدة مباشرة، لذا لا يظهر ضمن طلبات الإيجار.",
+      "cancel": "إلغاء",
+      "submit": "إضافة الإيجار",
+      "sending": "جارٍ الإرسال…",
+      "saved": "أُضيف الإيجار"
     }
+  },
+  "RentalConfiguration": {
+    "chooseProject": "اختر مشروعًا من الشريط العلوي لعرض إعدادات الإيجار الخاصة به. لكل مشروع إعداداته.",
+    "project": "المشروع",
+    "notSavedYet": "لم يحفظ هذا المشروع إعداداته بعد: يطلب تطبيق المجتمع كل الحقول ويجعلها مطلوبة، دون التحقق ببصمة الوجه، كما هو معروض.",
+    "loading": "جارٍ تحميل إعدادات الإيجار…",
+    "fieldsTitle": "حقول نموذج الطلب",
+    "fieldsDescription": "اسحب الحقول لإعادة ترتيبها في نموذج التطبيق. الحقول المعلَّمة «دائمًا» تظل مفعَّلة ومطلوبة.",
+    "columns": {
+      "order": "الترتيب",
+      "labelEn": "اسم الحقل (EN)",
+      "labelAr": "اسم الحقل (AR)",
+      "type": "النوع",
+      "required": "مطلوب",
+      "enabled": "مفعَّل"
+    },
+    "always": "دائمًا",
+    "requiredLabel": "{field} مطلوب",
+    "enabledLabel": "{field} مفعَّل",
+    "heldByFaceId": "يحتاج التحقق ببصمة الوجه إلى صور الهوية، لذا تظل مفعَّلة ومطلوبة ما دام مفعَّلًا.",
+    "enableFirst": "فعِّل الحقل لتجعله مطلوبًا.",
+    "moveUp": "تحريك {field} لأعلى",
+    "moveDown": "تحريك {field} لأسفل",
+    "types": {
+      "text": "نص",
+      "number": "رقم",
+      "date": "تاريخ",
+      "dropdown": "قائمة منسدلة",
+      "single_choice": "اختيار واحد",
+      "attachment": "مرفق"
+    },
+    "faceId": {
+      "title": "طلب التحقق ببصمة الوجه",
+      "description": "اطلب من المستأجرين إكمال التحقق ببصمة الوجه لطلبات الإيجار في هذا المشروع.",
+      "on": "مفعَّل",
+      "off": "غير مفعَّل",
+      "note": "صورة البطاقة أو جواز السفر مطلوبة لمطابقة الوجه."
+    },
+    "preview": {
+      "title": "معاينة مباشرة",
+      "subtitle": "نموذج طلب الإيجار",
+      "language": "لغة المعاينة"
+    },
+    "problems": {
+      "attachmentsForFaceId": "يحتاج التحقق ببصمة الوجه إلى أن تكون مرفقات هوية المستأجر مفعَّلة ومطلوبة."
+    },
+    "cancel": "إلغاء",
+    "save": "حفظ الإعدادات",
+    "saving": "جارٍ الحفظ…",
+    "saved": "حُفظت الإعدادات",
+    "discarded": "تم تجاهل التغييرات غير المحفوظة"
   },
   "UnitsScreen": {
     "allProjects": "كل المشروعات",

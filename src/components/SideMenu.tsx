@@ -150,8 +150,14 @@ export default function SideMenu({ notificationCount = 0, apiBaseUrl = null }: S
                   {/* Sub-items */}
                   {expanded && !collapsed && (
                     <div className="flex flex-col gap-0.5 mt-0.5">
-                      {item.children!.map((child) => {
-                        const childActive = isActive(child.href);
+                      {item.children!.map((child, _, siblings) => {
+                        // One page can sit under another's address (Rental Configuration under
+                        // Rental Requests): only the closest match is the current entry.
+                        const childActive =
+                          isActive(child.href) &&
+                          !siblings.some(
+                            (other) => other.href.length > child.href.length && isActive(other.href),
+                          );
                         const badge = child.badge ? formatBadge(counts[child.badge]) : null;
                         const childContent = (
                           <>

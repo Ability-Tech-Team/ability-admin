@@ -114,7 +114,15 @@ export function FamilyMembersSubIcon({ className }: IconProps) {
 }
 
 export function RentalSubIcon({ className }: IconProps) {
-  return <EmojiIcon className={className} emoji="🏠" label="rental management" />;
+  return <EmojiIcon className={className} emoji="🏠" label="rental requests" />;
+}
+
+export function RentalConfigSubIcon({ className }: IconProps) {
+  return <EmojiIcon className={className} emoji="📋" label="rental configuration" />;
+}
+
+export function FaceIdSubIcon({ className }: IconProps) {
+  return <EmojiIcon className={className} emoji="🪪" label="face ID review" />;
 }
 
 export function ServiceReqSubIcon({ className }: IconProps) {

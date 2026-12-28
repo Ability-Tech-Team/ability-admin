@@ -17,7 +17,9 @@
     "customers": "Customers",
     "unitAssignment": "Unit Assignment",
     "familyMembers": "Family Members",
-    "rentalManagement": "Rental Management",
+    "rentalRequests": "Rental Requests",
+    "rentalConfiguration": "Rental Configuration",
+    "faceIdReview": "Face ID Review",
     "operations": "Operations",
     "serviceRequests": "Service Requests",
     "complaints": "Complaints",
@@ -1418,10 +1420,18 @@
     }
   },
   "RentalsScreen": {
-    "viewsLabel": "Rental lists",
-    "views": {
-      "reservations": "Reservations",
-      "walkIns": "Walk-in requests"
+    "notAvailableYet": "Not available yet",
+    "projectsUnavailable": "Projects couldn't be loaded, so the project choice isn't available.",
+    "pages": {
+      "label": "Rental management",
+      "requests": "Rental Requests",
+      "configuration": "Rental Configuration",
+      "faceIdReview": "Face ID Review"
+    },
+    "requestTabsLabel": "Rental request lists",
+    "tabs": {
+      "all": "All requests",
+      "needsReview": "Needs review"
     },
     "searchBy": "Search by",
     "searchPlaceholder": "Search…",
@@ -1429,100 +1439,256 @@
       "customer_name": "Tenant name",
       "unit_number": "Unit number",
       "id_number": "ID / passport number",
-      "mobile_number": "Mobile number"
+      "id": "Request no."
     },
-    "allStatuses": "All statuses",
-    "allProjects": "All projects",
-    "allSources": "All sources",
-    "projectsUnavailable": "Projects couldn't be loaded, so the project choice isn't available.",
-    "notAvailableYet": "Not available yet",
-    "reservationStatuses": {
-      "1": "Fees collection pending",
-      "2": "Active",
-      "3": "Finished",
-      "4": "Canceled",
-      "5": "Terminated"
+    "filters": {
+      "status": "Request status",
+      "allStatuses": "All statuses",
+      "statusLocked": "Needs review lists the accepted requests",
+      "source": "Source",
+      "allSources": "All sources",
+      "project": "Project",
+      "allProjects": "All projects"
     },
-    "walkInStatuses": {
+    "statuses": {
       "1": "Pending",
-      "2": "Accepted",
+      "2": "Approved",
       "3": "Rejected",
       "4": "Unit reserved"
     },
-    "walkInSources": {
+    "sources": {
       "1": "Broker",
       "2": "Tenant",
       "3": "Community app"
     },
-    "idTypes": {
-      "1": "Passport",
-      "2": "National ID"
-    },
+    "printRc": "Print RC",
+    "import": "Import",
+    "export": "Export",
+    "refresh": "Refresh",
+    "addRental": "Add Rent on Unit",
     "columns": {
-      "mobile": "Mobile",
-      "requestId": "Request ID"
+      "requestNo": "Request no.",
+      "tenant": "Tenant",
+      "unit": "Unit",
+      "dates": "Rental dates",
+      "status": "Request status",
+      "faceId": "Face ID",
+      "source": "Source",
+      "actions": "Actions"
     },
-    "loading": "Loading rentals…",
-    "emptyReservations": "No reservations match.",
-    "emptyWalkIns": "No walk-in requests match.",
-    "actions": {
-      "checkIn": "Check in",
-      "checkOut": "Check out",
-      "extend": "Extend",
-      "terminate": "Terminate",
-      "cancel": "Cancel rental"
+    "loading": "Loading rental requests…",
+    "empty": "No rental requests match.",
+    "reviewRequest": "Review request",
+    "reviewFaceId": "Review Face ID",
+    "view": "View",
+    "faceReview": {
+      "title": "Face ID review queue",
+      "description": "Review failed matches and requests sent for manual verification.",
+      "emptyTitle": "Face ID review queue is empty",
+      "emptyDescription": "New failed or manual-review attempts will appear here.",
+      "verified": "{name}'s photos are verified",
+      "unverified": "{name}'s photos are no longer verified"
     },
-    "dialogs": {
-      "checkIn": "Check in {tenant} on unit {unit}? The rental becomes active.",
-      "cancel": "Cancel the rental of {tenant} on unit {unit}? This can't be undone.",
-      "extend": "Choose the new end date of the rental of {tenant} on unit {unit}. It must be after the current end date.",
-      "checkOut": "Check out {tenant} from unit {unit}. The rental is finished.",
-      "terminate": "Terminate the rental of {tenant} on unit {unit} before its end. This can't be undone.",
-      "accept": "Accept the request of {tenant}? It becomes a reservation on unit {unit}.",
-      "reject": "Reject the request of {tenant} for unit {unit}?",
-      "rating": "Tenant rating (1 to 5)",
-      "penalty": "Penalty amount (optional)",
-      "newEndDate": "New end date",
-      "reason": "Reason",
-      "back": "Back",
-      "confirm": "Confirm",
-      "sending": "Sending…",
-      "problems": {
-        "rating": "Choose a rating from 1 to 5.",
-        "penalty": "Enter a penalty of 0 or more, or leave it empty.",
-        "newEndDate": "Choose the new end date.",
-        "reason": "Enter a reason."
-      }
+    "photoStatus": {
+      "verified": "Verified",
+      "verifiedAt": "Verified {date}",
+      "notVerified": "Not verified"
     },
-    "detail": {
+    "review": {
+      "title": "Rental request",
+      "titleReview": "Review request",
+      "titleFaceReview": "Face ID review",
       "close": "Close",
       "loading": "Loading…",
-      "period": "{start} to {end}",
-      "rentalCompany": "Rental company",
-      "signDate": "Signed on",
-      "accessCard": "Access card",
-      "totalTenants": "Tenants",
-      "rating": "Tenant rating",
-      "terminationReason": "Termination reason",
-      "penalty": "Penalty",
-      "notes": "Notes",
+      "requestDetails": "Request details",
+      "unit": "Unit",
+      "dates": "Rental dates",
+      "source": "Source",
       "delegate": "Delegate",
+      "rentalCompany": "Rental company",
       "rejectReason": "Rejection reason",
-      "relatives": "Relatives"
+      "notes": "Notes",
+      "notProvided": "Not provided",
+      "tenants": "Tenants ({count})",
+      "selectTenantHint": "Select a tenant to review their details and files.",
+      "selectTenant": "Select tenant",
+      "primaryTenant": "Primary tenant",
+      "additionalTenant": "Additional tenant",
+      "attachmentCount": "{count, plural, =0 {No attachments} one {# attachment} other {# attachments}}",
+      "idNumber": "ID / Passport number",
+      "mobile": "Mobile",
+      "relationship": "Relationship",
+      "email": "Email",
+      "tenantLabel": "Tenant {number}: {name}",
+      "tenantHeading": "Tenant {number} · {role}",
+      "identityDocuments": "Identity documents ({count})",
+      "slots": {
+        "front": "National ID — front",
+        "back": "National ID — back",
+        "passport": "Passport — photo page"
+      },
+      "faceId": "Face ID verification",
+      "capturedSelfie": "Captured selfie",
+      "verifyHint": "Compare the face photo with the ID photos, enroll the person at the gates, then approve.",
+      "noFacePhoto": "No face photo was sent.",
+      "approvePhotos": "Approve {name}'s photos",
+      "rejectPhotos": "Reject {name}'s photos",
+      "alreadyVerified": "These photos are already verified",
+      "notVerifiedYet": "These photos aren't verified, so there is nothing to reject",
+      "supportingAttachments": "Supporting attachments",
+      "vehicles": "Vehicle information",
+      "noVehicles": "No vehicle information provided.",
+      "vehicleNumber": "Vehicle {number}",
+      "vehicle": {
+        "brand": "Vehicle Brand",
+        "model": "Vehicle Model",
+        "plateText": "Plate Text",
+        "plateNumber": "Plate Number"
+      },
+      "vehicleAttachments": "Attachments",
+      "none": "None",
+      "otherAttachments": "Other attachments",
+      "open": "Open",
+      "openFile": "Open {name}",
+      "previewUnavailable": "Preview unavailable. Open the file to view it.",
+      "reject": "Reject",
+      "approve": "Approve",
+      "sending": "Sending…"
+    },
+    "reject": {
+      "title": "Reject rental request",
+      "description": "Request {id} from {tenant} for unit {unit}. The tenant is told the reason.",
+      "reason": "Rejection reason",
+      "reasonPlaceholder": "Explain why this request is rejected…",
+      "problems": {
+        "reason": "Rejection reason is required.",
+        "reasonTooLong": "The reason can be at most {max} characters."
+      },
+      "cancel": "Cancel",
+      "sending": "Sending…",
+      "submit": "Reject request"
     },
     "add": {
+      "title": "Add Rent on Unit",
+      "project": "Project",
       "chooseProject": "Choose a project",
+      "unit": "Unit",
       "chooseUnit": "Choose a unit",
       "unitsLoading": "Loading units…",
       "noUnits": "No unit in this project can be rented now.",
-      "saved": "{count, plural, one {Rental added.} other {# rentals added.}}",
+      "fee": "Fee amount (EGP)",
+      "startDate": "Rental from",
+      "endDate": "Rental to",
+      "settingsLoading": "Loading the project's rental form…",
+      "tenants": "Tenants",
+      "primaryTenant": "Tenant {number} · Primary tenant",
+      "additionalTenant": "Tenant {number} · Additional tenant",
+      "tenantName": "Tenant name",
+      "idNumber": "ID / Passport number",
+      "mobile": "Mobile number",
+      "idType": "ID / Passport type",
+      "idTypes": {
+        "1": "Passport",
+        "2": "National ID"
+      },
+      "relationship": "Relationship",
+      "relationshipPlaceholder": "Spouse, son, daughter…",
+      "identityRequired": "Required identity attachments for tenant {number}",
+      "identityOptional": "Optional identity attachments for tenant {number}",
+      "slots": {
+        "front": "National ID — front",
+        "back": "National ID — back",
+        "passport": "Passport — photo page"
+      },
+      "selectedFile": "Selected: {name}",
+      "removeFile": "Remove",
+      "removeTenant": "Remove tenant {number}",
+      "addTenant": "Add tenant",
+      "vehicles": "Vehicle Information (Optional)",
+      "addVehicle": "Add Vehicle",
+      "noVehicles": "No vehicles added.",
+      "vehicleNumber": "Vehicle {number}",
+      "vehicle": {
+        "brand": "Vehicle Brand",
+        "model": "Vehicle Model",
+        "plate": "Plate Text - Plate Number",
+        "plateText": "Plate Text",
+        "plateNumber": "Plate Number",
+        "attachments": "Attachments"
+      },
+      "vehicleFiles": "Vehicle {number} attachments",
+      "chooseFiles": "Choose files or drag and drop them here",
+      "removeNamedFile": "Remove {name}",
+      "removeVehicle": "Remove vehicle {number}",
       "problems": {
-        "required": "Fill in the required fields.",
-        "idNumberLength": "The ID / passport number must be 8 to 14 characters.",
-        "endBeforeStart": "The end date must be after the start date.",
-        "noRentalCompany": "This unit has no rental company, so it can't be rented here."
-      }
+        "required": "Choose the project and unit, and fill in the rental dates.",
+        "endBeforeStart": "Rental to must be after Rental from.",
+        "noRentalCompany": "This unit has no rental company, so it can't be rented here.",
+        "tenantRequired": "Enter the name and ID or passport number for tenant {tenant}.",
+        "idNumberLength": "The ID / passport number of tenant {tenant} must be 8 to 14 characters.",
+        "duplicateIdNumber": "Tenant {tenant} has the same ID / passport number as another tenant.",
+        "identityFile": "Attach {slot} for tenant {tenant}.",
+        "vehicleIncomplete": "Enter the brand, model, plate text and plate number of vehicle {vehicle}, or remove it.",
+        "plateText": "The plate text of vehicle {vehicle} can be at most 5 characters.",
+        "plateNumber": "The plate number of vehicle {vehicle} must be a whole number."
+      },
+      "bookingNote": "The rental is booked on the unit straight away, so it doesn't appear among the rental requests.",
+      "cancel": "Cancel",
+      "submit": "Add rental",
+      "sending": "Sending…",
+      "saved": "Rental added"
     }
+  },
+  "RentalConfiguration": {
+    "chooseProject": "Choose a project in the top bar to see its rental configuration. Each project has its own.",
+    "project": "Project",
+    "notSavedYet": "This project hasn't saved a configuration yet: the community app asks for every field and requires it, without Face ID, as shown.",
+    "loading": "Loading the rental configuration…",
+    "fieldsTitle": "Request form fields",
+    "fieldsDescription": "Drag fields to reorder them in the mobile form. Fields marked “Always” stay enabled and required.",
+    "columns": {
+      "order": "Order",
+      "labelEn": "Field label (EN)",
+      "labelAr": "Field label (AR)",
+      "type": "Type",
+      "required": "Required",
+      "enabled": "Enabled"
+    },
+    "always": "Always",
+    "requiredLabel": "{field} required",
+    "enabledLabel": "{field} enabled",
+    "heldByFaceId": "Face ID needs the identity photos, so they stay enabled and required while it is on.",
+    "enableFirst": "Enable the field to make it required.",
+    "moveUp": "Move {field} up",
+    "moveDown": "Move {field} down",
+    "types": {
+      "text": "Text",
+      "number": "Number",
+      "date": "Date",
+      "dropdown": "Dropdown",
+      "single_choice": "Single choice",
+      "attachment": "Attachment"
+    },
+    "faceId": {
+      "title": "Require Face ID",
+      "description": "Require tenants to complete Face ID verification for rental requests in this project.",
+      "on": "Enabled",
+      "off": "Disabled",
+      "note": "An ID or passport photo is required for face matching."
+    },
+    "preview": {
+      "title": "Live preview",
+      "subtitle": "Rental request form",
+      "language": "Preview language"
+    },
+    "problems": {
+      "attachmentsForFaceId": "Face ID needs the tenant identity attachments enabled and required."
+    },
+    "cancel": "Cancel",
+    "save": "Save configuration",
+    "saving": "Saving…",
+    "saved": "Configuration saved",
+    "discarded": "Unsaved changes discarded"
   },
   "UnitsScreen": {
     "allProjects": "All projects",

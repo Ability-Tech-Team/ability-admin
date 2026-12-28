@@ -1,285 +1,56 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildQueryString } from "@/src/lib/apiClient";
 import {
+  FACE_ID_REVIEW_STATUS,
   ID_TYPE,
-  RENTAL_STATUS,
   RentalsAnswerError,
   WALK_IN_STATUS,
-  buildNewRentalForm,
   acceptWalkInRequest,
-  checkInReservation,
-  checkOutBody,
+  buildNewRentalForm,
+  fetchWalkInRequest,
+  fetchWalkInRequests,
   rejectWalkInRequest,
-  reservationActions,
-  reservationProjectId,
-  reservationsSheetRequest,
-  reservationsQuery,
-  terminateBody,
-  toReservationDetail,
+  requestNumber,
+  setPhotoVerification,
   toRentableUnitsPage,
-  toReservationsPage,
   toWalkInDetail,
   toWalkInPage,
   walkInActions,
   walkInQuery,
+  type RentableUnit,
 } from "./rentals";
 import {
   newRentalProblem,
-  parsePenalty,
-  rentalDialogProblem,
+  plateNumber,
+  rejectReasonProblem,
 } from "@/src/app/[locale]/(app)/master-data/rental-management/schema";
-import { statusBadgeClass } from "@/src/app/[locale]/(app)/master-data/rental-management/utils";
+import type { NewRentalValues } from "@/src/app/[locale]/(app)/master-data/rental-management/types";
+import {
+  blankTenant,
+  blankVehicle,
+  formatVerifiedAt,
+  isPreviewableImage,
+  personDocuments,
+  statusBadgeClass,
+  toNewRentalInput,
+  unassignedAttachments,
+} from "@/src/app/[locale]/(app)/master-data/rental-management/utils";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function stubFetch(result: unknown = { message: "OK" }) {
+  const fetchImpl = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+    async () => new Response(JSON.stringify({ result, success: true, statusCode: 200 }), { status: 200 }),
+  );
+  vi.stubGlobal("fetch", fetchImpl);
+  return fetchImpl;
+}
 
 // Answers shaped like ability-crm-api/libs/domain/src/rentals/rentals.service.ts
-// (searchReservations, getReservationDetails, searchWalkInRentalRequests,
-// getWalkInRentalRequestDetails).
+// (searchWalkInRentalRequests, getWalkInRentalRequestDetails, getUnits).
 
-describe("toReservationsPage", () => {
-  it("adapts a page of reservations", () => {
-    expect(
-      toReservationsPage({
-        total_count: 21,
-        total_pages: 3,
-        current_page: 1,
-        reservations: [
-          {
-            id: 7,
-            unit_number: "A-301",
-            created_at: "2026-11-01",
-            start_date: "2026-11-05",
-            end_date: "",
-            tenant_name: "Fatima Al Suwaidi",
-            mobile_number: null,
-            rental_status_id: 1,
-            rental_status_name: "Fees collection pending",
-            request_source_name: "CRM",
-          },
-        ],
-      }),
-    ).toEqual({
-      totalCount: 21,
-      totalPages: 3,
-      items: [
-        {
-          id: 7,
-          unitNumber: "A-301",
-          tenantName: "Fatima Al Suwaidi",
-          mobileNumber: null,
-          startDate: "2026-11-05",
-          endDate: null,
-          createdAt: "2026-11-01",
-          statusId: 1,
-          statusName: "Fees collection pending",
-          sourceName: "CRM",
-        },
-      ],
-    });
-  });
-
-  it("rejects a page without its totals", () => {
-    expect(() => toReservationsPage({ reservations: [] })).toThrow(RentalsAnswerError);
-  });
-});
-
-describe("reservationsQuery", () => {
-  it("sends the search in the chosen field with the filters", () => {
-    const filter = { searchField: "id_number" as const, search: " 2980 ", projectId: 2, statusId: 2 };
-    expect(reservationsQuery(filter)).toEqual({ id_number: "2980", project_id: 2, rental_status: 2 });
-  });
-
-  it("leaves out an empty search and empty filters, and asks for every project (1) without one", () => {
-    const filter = { searchField: "customer_name" as const, search: "  ", projectId: null, statusId: null };
-    expect(buildQueryString(reservationsQuery(filter))).toBe("?project_id=1");
-  });
-
-  it("builds the export link with is_excel", () => {
-    const filter = { searchField: "unit_number" as const, search: "A-3", projectId: null, statusId: 1 };
-    const request = reservationsSheetRequest(filter);
-    expect(request.path + buildQueryString(request.query)).toBe(
-      "/rentals/reservations?unit_number=A-3&project_id=1&rental_status=1&is_excel=1",
-    );
-  });
-});
-
-describe("toReservationDetail", () => {
-  const answer = {
-    reservation: {
-      id: 7,
-      unit_number: "A-301",
-      unit_id: 41,
-      project_id: 2,
-      project_name: "Marina Heights",
-      start_date: "2026-11-05",
-      sign_date: "2026-11-05",
-      end_date: null,
-      rental_status_id: 5,
-      rental_status_name: "Terminated",
-      access_card_number: "AC-1",
-      notes: null,
-      total_tenant_count: 2,
-      rental_company_id: 3,
-      rental_company_name: "Ability Rentals",
-      tenant_rating: null,
-      termination_reason: "Broke the rules",
-      penalty_amount: "500.00",
-      from_app: { id: 1, name: "CRM" },
-    },
-    tenant: {
-      id: 9,
-      customer_name: "Fatima",
-      id_type: { id: 1, name: "Passport" },
-      id_number: "A29874122",
-      mobile_number: "01012345678",
-      email: null,
-      cars: [],
-    },
-    relatives: [
-      {
-        id: 10,
-        customer_name: "Omar",
-        id_number: "29801011234567",
-        mobile_number: null,
-        email: null,
-        relative_relation: "son",
-        cars: [],
-        assignment: null,
-        from_app: null,
-      },
-    ],
-    media: [
-      {
-        id: "55",
-        file_name: "contract.pdf",
-        file_path: "https://bucket.example/contract.pdf?X-Amz-Signature=x",
-        description: "",
-        id_number: "A29874122",
-        customer_name: "Fatima",
-        created_at: "2026-11-05T10:00:00.000Z",
-      },
-    ],
-    invoices: [],
-  };
-
-  it("adapts the reservation, its tenants and attachments", () => {
-    const detail = toReservationDetail(answer);
-    expect(detail).toMatchObject({
-      id: 7,
-      projectName: "Marina Heights",
-      endDate: null,
-      statusId: 5,
-      penaltyAmount: 500,
-      rentalCompanyName: "Ability Rentals",
-      terminationReason: "Broke the rules",
-      sourceName: "CRM",
-      tenant: { name: "Fatima", idType: { id: 1, name: "Passport" }, idNumber: "A29874122" },
-    });
-    expect(detail.relatives).toEqual([
-      { id: 10, name: "Omar", idType: null, idNumber: "29801011234567", mobileNumber: null, email: null, relation: "son" },
-    ]);
-    expect(detail.attachments).toEqual([
-      {
-        id: "55",
-        fileName: "contract.pdf",
-        url: "https://bucket.example/contract.pdf?X-Amz-Signature=x",
-        description: null,
-        ownerName: "Fatima",
-      },
-    ]);
-  });
-
-  it("rejects an answer without the tenant", () => {
-    const broken: Partial<typeof answer> = { ...answer };
-    delete broken.tenant;
-    expect(() => toReservationDetail(broken)).toThrow(RentalsAnswerError);
-  });
-
-  it("gives a reservation's project to its actions: the list's, or else its detail's", async () => {
-    const fetchImpl = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
-      async () =>
-        new Response(JSON.stringify({ result: answer, success: true, statusCode: 200 }), { status: 200 }),
-    );
-    vi.stubGlobal("fetch", fetchImpl);
-    try {
-      await expect(reservationProjectId("https://api.test/admin", 7, 4, "en")).resolves.toBe(4);
-      expect(fetchImpl).not.toHaveBeenCalled();
-      await expect(reservationProjectId("https://api.test/admin", 7, null, "en")).resolves.toBe(2);
-      expect(fetchImpl).toHaveBeenCalledWith(
-        "https://api.test/admin/rentals/reservations/7?project_id=1",
-        expect.objectContaining({ method: "GET" }),
-      );
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-});
-
-describe("reservation actions", () => {
-  it("follows the API's status rules", () => {
-    expect(reservationActions(RENTAL_STATUS.FEES_COLLECTION_PENDING)).toEqual({
-      checkIn: true,
-      cancel: true,
-      extend: true,
-      checkOut: false,
-      terminate: false,
-    });
-    expect(reservationActions(RENTAL_STATUS.ACTIVE)).toEqual({
-      checkIn: false,
-      cancel: false,
-      extend: true,
-      checkOut: true,
-      terminate: true,
-    });
-    expect(Object.values(reservationActions(RENTAL_STATUS.FINISHED)).some(Boolean)).toBe(false);
-    expect(Object.values(reservationActions(null)).some(Boolean)).toBe(false);
-  });
-
-  it("builds the check-out and termination bodies the DTOs accept", () => {
-    expect(checkOutBody({ tenantRating: 4, penaltyAmount: null })).toEqual({ tenant_rating: 4 });
-    expect(checkOutBody({ tenantRating: 2, penaltyAmount: 150.5 })).toEqual({ tenant_rating: 2, penalty_amount: 150.5 });
-    expect(terminateBody({ reason: " Left early ", penaltyAmount: 0 })).toEqual({
-      termination_reason: "Left early",
-      penalty_amount: 0,
-    });
-  });
-});
-
-describe("buildNewRentalForm", () => {
-  it("sends the fields CreateRentalTenantDto requires, one tenant, files as tenant_files", () => {
-    const file = new File(["%PDF"], "id.pdf", { type: "application/pdf" });
-    const form = buildNewRentalForm({
-      projectId: 2,
-      unitId: 41,
-      unitNumber: "A-301",
-      rentalCompanyId: 3,
-      customerName: " Fatima ",
-      idType: ID_TYPE.PASSPORT,
-      idNumber: "A29874122",
-      mobileNumber: "",
-      startDate: "2026-12-01",
-      endDate: "2027-11-30",
-      files: [file],
-    });
-    const fields = Object.fromEntries(
-      [...form.entries()].filter(([, value]) => typeof value === "string"),
-    );
-    expect(fields).toEqual({
-      project_id: "2",
-      unit_id: "41",
-      unit_number: "A-301",
-      rental_company_id: "3",
-      customer_name: "Fatima",
-      id_type: "1",
-      id_number: "A29874122",
-      start_date: "2026-12-01",
-      end_date: "2027-11-30",
-      total_tenant_count: "1",
-    });
-    expect(form.getAll("tenant_files")).toHaveLength(1);
-    expect(form.has("mobile_number")).toBe(false);
-  });
-});
-
-describe("walk-in requests", () => {
+describe("the rental requests list", () => {
   it("adapts a page of requests", () => {
     const page = toWalkInPage({
       total_count: 1,
@@ -300,8 +71,8 @@ describe("walk-in requests", () => {
           reject_reason: null,
           project_id: 2,
           project_name: "Marina Heights",
-          source_id: 1,
-          source_name: "Broker",
+          source_id: 3,
+          source_name: "Community app",
           rental_company_id: 3,
           rental_company_name: "Ability Rentals",
           delegate_id: null,
@@ -312,6 +83,7 @@ describe("walk-in requests", () => {
           delegate_national_id: null,
           total_tenant_count: 1,
           access_card_number: null,
+          all_photos_verified: false,
         },
       ],
     });
@@ -331,106 +103,272 @@ describe("walk-in requests", () => {
           endDate: "2027-05-31",
           statusId: 1,
           statusName: "Pending",
-          sourceId: 1,
-          sourceName: "Broker",
+          sourceId: 3,
+          sourceName: "Community app",
           rejectReason: null,
+          allPhotosVerified: false,
         },
       ],
     });
   });
 
-  it("never sends a mobile number search, which the DTO doesn't declare", () => {
-    expect(
-      walkInQuery({ searchField: "mobile_number", search: "010", projectId: null, statusId: 1, sourceId: 3 }),
-    ).toEqual({ project_id: 1, rental_status: 1, source: 3 });
-    expect(
-      walkInQuery({ searchField: "unit_number", search: "B-1", projectId: 2, statusId: null, sourceId: null }),
-    ).toEqual({ unit_number: "B-1", project_id: 2, rental_status: undefined, source: undefined });
-  });
-
-  it("adapts a request's details", () => {
-    const detail = toWalkInDetail({
-      reservation: {
-        id: 3,
-        unit_number: "B-12",
-        project_id: 2,
-        project_name: "Marina Heights",
-        start_date: "2026-12-01",
-        end_date: "2027-05-31",
-        rental_status_id: 3,
-        rental_status_name: "Rejected",
-        reject_reason: "Unit unavailable",
-        access_card_number: null,
-        notes: null,
-        total_tenant_count: 2,
-        rental_company_id: 3,
-        rental_company_name: "Ability Rentals",
-        source: { id: 1, name: "Broker" },
-        source_id: 1,
-        source_name: "Broker",
-        delegate_id: 4,
-        delegate: { id: 4, name: "Broker Co", national_id: "29801011234567", phone_number: "0100" },
-        relative_to: null,
-        relative_relation: null,
-        created_at: "2026-11-20T08:00:00.000Z",
-      },
-      tenant: {
-        id: 3,
-        customer_name: "Mohammed",
-        id_type: { id: 2, name: "National ID" },
-        id_number: "29804151234567",
-        mobile_number: "01098765432",
-        email: "m@example.com",
-        cars: [],
-        is_male: 1,
-        notes: null,
-      },
-      relatives: [
+  it("reads a list without the photo flag, from an API before df91071, as unknown", () => {
+    const page = toWalkInPage({
+      total_count: 1,
+      total_pages: 1,
+      reservations: [
         {
-          id: 4,
-          customer_name: "Sara",
-          id_type: null,
-          id_number: "29901011234567",
-          mobile_number: "01011112222",
-          email: null,
-          relative_relation: "wife",
-          relative_to: 3,
-          cars: [],
-          assignment: {},
-          source: null,
-        },
-      ],
-      media: [
-        {
-          id: "8",
-          request_id: 3,
-          file_name: "id.jpg",
-          file_path: "https://bucket.example/id.jpg",
-          description: null,
+          id: 3,
+          project_id: 2,
+          tenant_name: "Mohammed",
+          rental_status_id: 2,
           id_number: "29804151234567",
-          customer_name: "Mohammed",
-          created_at: "2026-11-20T08:00:00.000Z",
+          source_id: 3,
         },
       ],
     });
-    expect(detail).toMatchObject({
-      statusId: 3,
-      rejectReason: "Unit unavailable",
-      delegate: { name: "Broker Co", nationalId: "29801011234567", phoneNumber: "0100" },
-      tenant: { idType: { id: 2, name: "National ID" }, email: "m@example.com" },
-    });
-    expect(detail.relatives[0]).toMatchObject({ name: "Sara", relation: "wife", idType: null });
-    expect(detail.attachments[0].url).toBe("https://bucket.example/id.jpg");
+    expect(page.items[0].allPhotosVerified).toBeNull();
   });
 
-  it("offers accept and reject only on open requests", () => {
+  it("sends the search in the chosen field with the filters, and every project (1) without one", () => {
+    expect(
+      walkInQuery({ searchField: "unit_number", search: " B-1 ", projectId: 2, statusId: null, sourceId: null }),
+    ).toEqual({ unit_number: "B-1", project_id: 2, rental_status: undefined, source: undefined });
+    expect(
+      walkInQuery({ searchField: "customer_name", search: "  ", projectId: null, statusId: 1, sourceId: 3 }),
+    ).toEqual({ project_id: 1, rental_status: 1, source: 3 });
+  });
+
+  it("searches a request number as the integer the DTO takes", () => {
+    expect(walkInQuery({ searchField: "id", search: " 42 ", projectId: 2, statusId: null, sourceId: null })).toEqual({
+      id: 42,
+      project_id: 2,
+      rental_status: undefined,
+      source: undefined,
+    });
+    expect(requestNumber("0")).toBeNull();
+    expect(requestNumber("2147483648")).toBeNull();
+    expect(requestNumber("12a")).toBeNull();
+  });
+
+  it("finds nothing for a request number that isn't one, without asking the API (it would list everything)", async () => {
+    const fetchImpl = stubFetch();
+    expect(walkInQuery({ searchField: "id", search: "abc", projectId: null, statusId: null, sourceId: null })).toBeNull();
+    await expect(
+      fetchWalkInRequests(
+        "https://api.test/admin",
+        { searchField: "id", search: "abc", projectId: null, statusId: null, sourceId: null },
+        1,
+        20,
+        "en",
+      ),
+    ).resolves.toEqual({ items: [], totalCount: 0, totalPages: 0 });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("lists the Face ID review queue as the accepted requests (rental_status=2)", async () => {
+    expect(FACE_ID_REVIEW_STATUS).toBe(2);
+    const fetchImpl = stubFetch({ total_count: 0, total_pages: 0, current_page: 1, reservations: [] });
+    await fetchWalkInRequests(
+      "https://api.test/admin",
+      { searchField: "customer_name", search: "", projectId: 2, statusId: FACE_ID_REVIEW_STATUS, sourceId: null },
+      1,
+      20,
+      "en",
+    );
+    const url = new URL(fetchImpl.mock.calls[0][0]);
+    expect(url.pathname).toBe("/admin/rentals/walk-in-requests");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ project_id: "2", rental_status: "2", page: "1", limit: "20" });
+  });
+
+  it("offers approving and rejecting only on open requests", () => {
     expect(walkInActions(WALK_IN_STATUS.PENDING)).toEqual({ accept: true, reject: true });
     expect(walkInActions(WALK_IN_STATUS.UNIT_RESERVED)).toEqual({ accept: true, reject: true });
     expect(walkInActions(WALK_IN_STATUS.ACCEPTED)).toEqual({ accept: false, reject: false });
+    expect(walkInActions(WALK_IN_STATUS.REJECTED)).toEqual({ accept: false, reject: false });
+  });
+
+  it("colours statuses, an unknown one grey", () => {
+    expect(statusBadgeClass(WALK_IN_STATUS.ACCEPTED)).toContain("green");
+    expect(statusBadgeClass(99)).toContain("gray");
+    expect(statusBadgeClass(null)).toContain("gray");
   });
 });
 
-// Shaped like libs/domain/src/rentals/rentals.service.ts (getUnits).
+const detailAnswer = {
+  reservation: {
+    id: 3,
+    unit_number: "B-12",
+    project_id: 2,
+    project_name: "Marina Heights",
+    start_date: "2026-12-01",
+    end_date: "2027-05-31",
+    rental_status_id: 1,
+    rental_status_name: "Pending",
+    reject_reason: null,
+    access_card_number: null,
+    notes: null,
+    total_tenant_count: 2,
+    rental_company_id: 3,
+    rental_company_name: "Ability Rentals",
+    source: { id: 3, name: "Community app" },
+    source_id: 3,
+    source_name: "Community app",
+    delegate_id: null,
+    delegate: null,
+    relative_to: null,
+    relative_relation: null,
+    created_at: "2026-11-20T08:00:00.000Z",
+  },
+  tenant: {
+    id: 3,
+    customer_name: "Mohammed",
+    id_type: { id: 2, name: "National ID" },
+    id_number: "29804151234567",
+    mobile_number: "01098765432",
+    email: null,
+    cars: [{ make: "Toyota", model: "Corolla", plate_text: "ABC", plate_number: 123 }],
+    is_male: 1,
+    notes: null,
+    is_photo_verified: true,
+    photo_verified_at: "2026-12-28T14:05:00.000Z",
+  },
+  relatives: [
+    {
+      id: 4,
+      customer_name: "Sara",
+      id_type: { id: 1, name: "Passport" },
+      id_number: "P7845201",
+      mobile_number: null,
+      email: null,
+      relative_relation: "wife",
+      relative_to: 3,
+      cars: null,
+      is_photo_verified: false,
+      photo_verified_at: null,
+      assignment: {},
+      source: null,
+    },
+  ],
+  media: [
+    { id: "10", request_id: 3, file_name: "front-new.jpg", file_path: "https://bucket.example/f2", description: "ID front", id_number: "x", customer_name: "Mohammed", created_at: "2026-11-21" },
+    { id: "9", request_id: 3, file_name: "front-old.jpg", file_path: "https://bucket.example/f1", description: "ID front", id_number: "x", customer_name: "Mohammed", created_at: "2026-11-20" },
+    { id: "11", request_id: 3, file_name: "face.jpg", file_path: "https://bucket.example/face", description: "Face photo", id_number: "x", customer_name: "Mohammed", created_at: "2026-11-20" },
+    { id: "12", request_id: 3, file_name: "license.pdf", file_path: "https://bucket.example/l", description: "Driver's license - Car: ABC 123", id_number: "x", customer_name: "Mohammed", created_at: "2026-11-20" },
+    { id: "13", request_id: 4, file_name: "passport.jpg", file_path: "https://bucket.example/p", description: "ID front", id_number: "y", customer_name: "Sara", created_at: "2026-11-20" },
+    { id: "14", request_id: 4, file_name: "letter.pdf", file_path: "https://bucket.example/letter", description: "", id_number: "y", customer_name: "Sara", created_at: "2026-11-20" },
+    { id: "15", request_id: 77, file_name: "stray.pdf", file_path: "https://bucket.example/s", description: null, id_number: "z", customer_name: "Old", created_at: "2026-11-20" },
+  ],
+};
+
+describe("a rental request's review", () => {
+  it("adapts the request, its people, their cars and files", () => {
+    const detail = toWalkInDetail(detailAnswer);
+    expect(detail).toMatchObject({ id: 3, projectId: 2, statusId: 1, sourceName: "Community app", delegate: null });
+    expect(detail.tenant).toEqual({
+      id: 3,
+      name: "Mohammed",
+      idType: { id: 2, name: "National ID" },
+      idNumber: "29804151234567",
+      mobileNumber: "01098765432",
+      email: null,
+      relation: null,
+      vehicles: [{ make: "Toyota", model: "Corolla", plateText: "ABC", plateNumber: "123" }],
+      photoVerified: true,
+      photoVerifiedAt: "2026-12-28T14:05:00.000Z",
+    });
+    // A relative without cars (null) has none.
+    expect(detail.relatives[0]).toMatchObject({
+      id: 4,
+      name: "Sara",
+      relation: "wife",
+      vehicles: [],
+      photoVerified: false,
+      photoVerifiedAt: null,
+    });
+    expect(detail.attachments.find((file) => file.id === "14")).toMatchObject({ requestId: 4, description: null });
+  });
+
+  it("reads a request in the project it is given", async () => {
+    const fetchImpl = stubFetch(detailAnswer);
+    await expect(fetchWalkInRequest("https://api.test/admin", 17, 2, "en")).resolves.toMatchObject({ id: 3 });
+    expect(fetchImpl.mock.calls[0][0]).toBe("https://api.test/admin/rentals/walk-in-requests/17?project_id=2");
+  });
+
+  it("marks one person's photos verified, or takes it back, in the request's project", async () => {
+    const fetchImpl = stubFetch();
+    await setPhotoVerification("https://api.test/admin", 4, 2, true, "en");
+    await setPhotoVerification("https://api.test/admin", 3, 2, false, "en");
+    expect(fetchImpl.mock.calls.map(([url, init]) => [url, init?.method, init?.body])).toEqual([
+      [
+        "https://api.test/admin/rentals/walk-in-requests/4/photo-verification",
+        "POST",
+        JSON.stringify({ is_verified: true, project_id: 2 }),
+      ],
+      [
+        "https://api.test/admin/rentals/walk-in-requests/3/photo-verification",
+        "POST",
+        JSON.stringify({ is_verified: false, project_id: 2 }),
+      ],
+    ]);
+  });
+
+  it("shows when photos were verified as the Cairo time the API wrote, in the page's language", () => {
+    expect(formatVerifiedAt("2026-12-28T14:05:00.000Z", "en")).toBe("Dec 28, 2026, 2:05 PM");
+    expect(formatVerifiedAt("2026-12-28T14:05:00.000Z", "ar")).toContain("2026");
+    expect(formatVerifiedAt("yesterday", "en")).toBe("yesterday");
+  });
+
+  it("shows images inline by their name or link, and anything else as a link", () => {
+    const file = { id: "1", requestId: 3, description: null, ownerName: null };
+    expect(isPreviewableImage({ ...file, fileName: "face.JPG", url: "https://bucket.example/a" })).toBe(true);
+    expect(isPreviewableImage({ ...file, fileName: "face", url: "https://bucket.example/a/face.webp?X-Amz-Signature=x" })).toBe(true);
+    expect(isPreviewableImage({ ...file, fileName: "id.heic", url: "https://bucket.example/id.heic" })).toBe(false);
+    expect(isPreviewableImage({ ...file, fileName: "license.pdf", url: "not a link" })).toBe(false);
+  });
+
+  it("rejects an answer without the tenant", () => {
+    expect(() => toWalkInDetail({ ...detailAnswer, tenant: undefined })).toThrow(RentalsAnswerError);
+  });
+
+  it("sorts each person's files: the newest ID photo per side, the face photo, each car's papers, the rest", () => {
+    const detail = toWalkInDetail(detailAnswer);
+    const tenant = personDocuments(detail.tenant, detail.attachments);
+    expect(tenant.identity.map(({ slot, file }) => [slot, file?.id ?? null])).toEqual([
+      ["front", "10"],
+      ["back", null],
+    ]);
+    expect(tenant.face?.id).toBe("11");
+    expect(tenant.vehicles.map((files) => files.map((file) => file.id))).toEqual([["12"]]);
+    // The older front photo isn't hidden.
+    expect(tenant.other.map((file) => file.id)).toEqual(["9"]);
+
+    // A passport has one photo, its photo page (the app's `ID front`).
+    const relative = personDocuments(detail.relatives[0], detail.attachments);
+    expect(relative.identity.map(({ slot, file }) => [slot, file?.id ?? null])).toEqual([["passport", "13"]]);
+    expect(relative.face).toBeNull();
+    expect(relative.other.map((file) => file.id)).toEqual(["14"]);
+
+    expect(unassignedAttachments([detail.tenant, ...detail.relatives], detail.attachments).map((file) => file.id)).toEqual(["15"]);
+  });
+
+  it("names the request's own project when approving and rejecting", async () => {
+    const fetchImpl = stubFetch();
+    await acceptWalkInRequest("https://api.test/admin", 3, 2, "en");
+    await rejectWalkInRequest("https://api.test/admin", 3, 2, " Full ", "en");
+    expect(fetchImpl.mock.calls.map(([url, init]) => [url, init?.body])).toEqual([
+      ["https://api.test/admin/rentals/walk-in-requests/3/accept", JSON.stringify({ project_id: 2 })],
+      ["https://api.test/admin/rentals/walk-in-requests/3/reject", JSON.stringify({ project_id: 2, reason: "Full" })],
+    ]);
+  });
+
+  it("requires a rejection reason the column holds", () => {
+    expect(rejectReasonProblem("  ")).toBe("reason");
+    expect(rejectReasonProblem("x".repeat(256))).toBe("reasonTooLong");
+    expect(rejectReasonProblem(" Unit taken ")).toBeNull();
+  });
+});
+
 describe("toRentableUnitsPage", () => {
   const unit = {
     id: 41,
@@ -469,97 +407,150 @@ describe("toRentableUnitsPage", () => {
   });
 });
 
-// The screen's pure rules (rental-management/schema.ts, utils.ts).
+// Add Rent on Unit (rental-management/schema.ts, utils.ts) and CreateRentalTenantDto.
 
-describe("rental form rules", () => {
-  const unit = {
-    id: 41,
-    unitNumber: "A-301",
-    projectId: 2,
-    projectName: "Marina Heights",
-    unitTypeName: "Apartment",
-    floor: 3,
-    address: null,
-    isActive: true,
-    isFurnished: false,
-    rentalCompanyId: 3,
-    owner: null,
-    activeBlocks: 0,
-  };
-  const values = {
+const rentableUnit: RentableUnit = {
+  id: 41,
+  unitNumber: "A-301",
+  projectId: 2,
+  projectName: "Marina Heights",
+  unitTypeName: null,
+  floor: null,
+  address: null,
+  isActive: true,
+  isFurnished: false,
+  rentalCompanyId: 3,
+  owner: null,
+  activeBlocks: 0,
+};
+
+const file = (name: string) => new File(["x"], name, { type: "image/jpeg" });
+
+function rental(overrides: Partial<NewRentalValues> = {}): NewRentalValues {
+  return {
     projectId: 2,
     unitId: 41,
-    customerName: "Fatima",
-    idType: ID_TYPE.PASSPORT,
-    idNumber: "A29874122",
-    mobileNumber: "",
-    startDate: "2026-12-01",
-    endDate: "2027-11-30",
-    files: [],
+    startDate: "2027-01-01",
+    endDate: "2027-06-30",
+    tenants: [
+      {
+        ...blankTenant(),
+        name: " Mohammed ",
+        idNumber: "29804151234567",
+        mobileNumber: "01098765432",
+        identityFiles: { front: file("front.jpg"), back: file("back.jpg"), passport: file("stale.jpg") },
+      },
+      {
+        ...blankTenant(),
+        name: "Sara",
+        idType: ID_TYPE.PASSPORT,
+        idNumber: "P7845201",
+        relation: " wife ",
+        identityFiles: { passport: file("passport.jpg") },
+      },
+    ],
+    vehicles: [
+      { ...blankVehicle(), make: "Toyota", model: "Corolla", plateText: "A B C", plateNumber: "123", files: [file("license.pdf")] },
+      blankVehicle(),
+    ],
+    ...overrides,
   };
+}
 
+describe("the new rental's rules", () => {
   it("accepts a complete rental", () => {
-    expect(newRentalProblem(values, unit)).toBeNull();
+    expect(newRentalProblem(rental(), rentableUnit, "required")).toBeNull();
   });
 
-  it("names the first problem", () => {
-    expect(newRentalProblem({ ...values, customerName: " " }, unit)).toBe("required");
-    expect(newRentalProblem(values, null)).toBe("required");
-    expect(newRentalProblem({ ...values, idNumber: "1234567" }, unit)).toBe("idNumberLength");
-    expect(newRentalProblem({ ...values, endDate: "2026-12-01" }, unit)).toBe("endBeforeStart");
-    expect(newRentalProblem(values, { ...unit, rentalCompanyId: null })).toBe("noRentalCompany");
+  it("names the first problem, with the tenant or vehicle it is in", () => {
+    const [primary, relative] = rental().tenants;
+    expect(newRentalProblem(rental({ unitId: null }), null, "optional")).toEqual({ kind: "required" });
+    expect(newRentalProblem(rental({ tenants: [primary, { ...relative, name: "" }] }), rentableUnit, "optional")).toEqual({
+      kind: "tenantRequired",
+      tenant: 2,
+    });
+    expect(newRentalProblem(rental({ tenants: [{ ...primary, idNumber: "123" }] }), rentableUnit, "optional")).toEqual({
+      kind: "idNumberLength",
+      tenant: 1,
+    });
+    expect(
+      newRentalProblem(rental({ tenants: [primary, { ...relative, idNumber: primary.idNumber }] }), rentableUnit, "optional"),
+    ).toEqual({ kind: "duplicateIdNumber", tenant: 2 });
+    expect(newRentalProblem(rental({ endDate: "2027-01-01" }), rentableUnit, "optional")).toEqual({ kind: "endBeforeStart" });
+    expect(newRentalProblem(rental(), { ...rentableUnit, rentalCompanyId: null }, "optional")).toEqual({
+      kind: "noRentalCompany",
+    });
   });
 
-  it("checks each dialog's fields", () => {
-    const empty = { rating: "", penalty: "", newEndDate: "", reason: "" };
-    expect(rentalDialogProblem("checkIn", empty)).toBeNull();
-    expect(rentalDialogProblem("checkOut", empty)).toBe("rating");
-    expect(rentalDialogProblem("checkOut", { ...empty, rating: "6" })).toBe("rating");
-    expect(rentalDialogProblem("checkOut", { ...empty, rating: "5", penalty: "-1" })).toBe("penalty");
-    expect(rentalDialogProblem("checkOut", { ...empty, rating: "5", penalty: "20.5" })).toBeNull();
-    expect(rentalDialogProblem("terminate", { ...empty, reason: "  " })).toBe("reason");
-    expect(rentalDialogProblem("extend", { ...empty, newEndDate: "2027-01-31" })).toBeNull();
-    expect(rentalDialogProblem("extend", empty)).toBe("newEndDate");
-    expect(rentalDialogProblem("reject", { ...empty, reason: "Unit taken" })).toBeNull();
+  it("asks for each person's ID photos only when the project's form requires them", () => {
+    const [primary, relative] = rental().tenants;
+    const missingBack = rental({ tenants: [{ ...primary, identityFiles: { front: file("f.jpg") } }, relative] });
+    expect(newRentalProblem(missingBack, rentableUnit, "required")).toEqual({ kind: "identityFile", tenant: 1, slot: "back" });
+    expect(newRentalProblem(missingBack, rentableUnit, "optional")).toBeNull();
+    expect(newRentalProblem(missingBack, rentableUnit, "hidden")).toBeNull();
   });
 
-  it("reads an optional penalty", () => {
-    expect(parsePenalty("")).toBeNull();
-    expect(parsePenalty(" 0 ")).toBe(0);
-    expect(parsePenalty("abc")).toBe("invalid");
-  });
-
-  it("colours statuses, an unknown one grey", () => {
-    expect(statusBadgeClass("reservations", RENTAL_STATUS.ACTIVE)).toContain("green");
-    expect(statusBadgeClass("walkIns", WALK_IN_STATUS.REJECTED)).toContain("red");
-    expect(statusBadgeClass("reservations", 99)).toContain("gray");
-    expect(statusBadgeClass("walkIns", null)).toContain("gray");
+  it("checks a started vehicle the way CarDto does, and leaves an untouched one out", () => {
+    const [car] = rental().vehicles;
+    expect(newRentalProblem(rental({ vehicles: [{ ...car, model: "" }] }), rentableUnit, "optional")).toEqual({
+      kind: "vehicleIncomplete",
+      vehicle: 1,
+    });
+    expect(newRentalProblem(rental({ vehicles: [{ ...car, plateText: "ABCDEF" }] }), rentableUnit, "optional")).toEqual({
+      kind: "plateText",
+      vehicle: 1,
+    });
+    expect(newRentalProblem(rental({ vehicles: [{ ...car, plateNumber: "12.5" }] }), rentableUnit, "optional")).toEqual({
+      kind: "plateNumber",
+      vehicle: 1,
+    });
+    expect(plateNumber(" 0 ")).toBeNull();
+    expect(plateNumber("4521")).toBe(4521);
   });
 });
 
-describe("actions", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
+describe("buildNewRentalForm", () => {
+  it("sends the tenant, the relatives and the cars the way createRentalTenant reads them", () => {
+    const input = toNewRentalInput(rental(), { id: 41, unitNumber: "A-301", rentalCompanyId: 3 }, 2);
+    const form = buildNewRentalForm(input);
+
+    expect(Object.fromEntries([...form.entries()].filter(([, value]) => typeof value === "string"))).toEqual({
+      project_id: "2",
+      unit_id: "41",
+      unit_number: "A-301",
+      rental_company_id: "3",
+      customer_name: "Mohammed",
+      id_type: String(ID_TYPE.NATIONAL_ID),
+      id_number: "29804151234567",
+      mobile_number: "01098765432",
+      start_date: "2027-01-01",
+      end_date: "2027-06-30",
+      total_tenant_count: "2",
+      relatives: JSON.stringify([
+        { customer_name: "Sara", id_type: ID_TYPE.PASSPORT, id_number: "P7845201", relative_relation: "wife" },
+      ]),
+      cars: JSON.stringify([{ make: "Toyota", model: "Corolla", plate_text: "ABC", plate_number: 123 }]),
+    });
+    const names = (key: string) => form.getAll(key).map((value) => (value instanceof File ? value.name : value));
+    // A national ID's two sides; the stale passport photo isn't sent.
+    expect(names("tenant_files")).toEqual(["front.jpg", "back.jpg"]);
+    expect(names("relative_0_files")).toEqual(["passport.jpg"]);
+    // The untouched second vehicle is left out.
+    expect(names("tenant_car_0_files")).toEqual(["license.pdf"]);
+    expect(form.has("tenant_car_1_files")).toBe(false);
   });
 
-  function stubFetch(result: unknown = { message: "OK" }) {
-    const fetchImpl = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
-      async () =>
-        new Response(JSON.stringify({ result, success: true, statusCode: 200 }), { status: 200 }),
+  it("sends one tenant without relatives or cars", () => {
+    const [primary] = rental().tenants;
+    const input = toNewRentalInput(
+      rental({ tenants: [{ ...primary, mobileNumber: " " }], vehicles: [] }),
+      { id: 41, unitNumber: "A-301", rentalCompanyId: 3 },
+      2,
     );
-    vi.stubGlobal("fetch", fetchImpl);
-    return fetchImpl;
-  }
-
-  it("names the record's own project in every action's body", async () => {
-    const fetchImpl = stubFetch();
-    await checkInReservation("https://api.test/admin", 9, 4, "en");
-    await acceptWalkInRequest("https://api.test/admin", 3, 2, "en");
-    await rejectWalkInRequest("https://api.test/admin", 3, 2, " Full ", "en");
-    expect(fetchImpl.mock.calls.map(([url, init]) => [url, init?.body])).toEqual([
-      ["https://api.test/admin/rentals/reservations/9/check-in", JSON.stringify({ project_id: 4 })],
-      ["https://api.test/admin/rentals/walk-in-requests/3/accept", JSON.stringify({ project_id: 2 })],
-      ["https://api.test/admin/rentals/walk-in-requests/3/reject", JSON.stringify({ project_id: 2, reason: "Full" })],
-    ]);
+    const form = buildNewRentalForm(input);
+    expect(form.get("total_tenant_count")).toBe("1");
+    expect(form.has("relatives")).toBe(false);
+    expect(form.has("cars")).toBe(false);
+    expect(form.has("mobile_number")).toBe(false);
   });
 });

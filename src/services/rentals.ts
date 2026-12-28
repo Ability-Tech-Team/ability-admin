@@ -1,20 +1,20 @@
 import { z } from "zod";
-import { apiGet, apiPost, type ApiQuery, type DownloadRequest } from "@/src/lib/apiClient";
-import { ALL_PROJECTS_ID, readProjectId } from "@/src/lib/projectQuery";
+import { apiGet, apiPost, type ApiQuery } from "@/src/lib/apiClient";
+import { readProjectId } from "@/src/lib/projectQuery";
 
 /**
- * Rentals, as the Community Admin API serves them: `/admin/rentals/...`
+ * Rental requests, as the Community Admin API serves them: `/admin/rentals/...`
  * (ability-crm-api/libs/domain/src/rentals: rentals.controller.ts, rentals.service.ts).
  *
- * - Reservations are rentals made by staff or accepted from a request: a tenant on a unit
- *   for a period, with a rental status (`rental_statuses`, ids below). Staff move them
- *   through check-in, extension, check-out, cancellation and termination.
- * - Walk-in requests come from brokers, tenants or the community app and wait to be
- *   accepted (which makes a reservation) or rejected.
+ * - Rental requests are the API's walk-in requests: sent from the community app, by a broker or
+ *   by a tenant, they wait to be accepted (which books the unit) or rejected. The app's requests
+ *   carry each person's ID photos and face photo, and their cars (apps/community-api/src/rentals).
+ * - Staff can also rent a unit out directly (`POST /rentals/tenants`). That makes a booking, not a
+ *   request, so it doesn't appear in the requests list.
  *
  * Each call resolves with the adapted answer or throws: `ApiError` (src/lib/apiClient.ts)
  * when the API refuses or can't be reached, `RentalsAnswerError` when an answer doesn't
- * have the expected shape. Amounts come back without a currency.
+ * have the expected shape.
  */
 
 export class RentalsAnswerError extends Error {
@@ -32,18 +32,7 @@ function parse<S extends z.ZodType>(schema: S, result: unknown, route: string): 
 
 // ---- The backend's ids (libs/core/src/common/enums/shared.enum.ts) ----
 
-/** `rentalStatusEnums`: a reservation's `rental_status_id`. */
-export const RENTAL_STATUS = {
-  FEES_COLLECTION_PENDING: 1,
-  ACTIVE: 2,
-  FINISHED: 3,
-  CANCELED: 4,
-  TERMINATED: 5,
-} as const;
-
-export const RENTAL_STATUS_IDS = Object.values(RENTAL_STATUS);
-
-/** `walkInTenantStatusEnums`: a walk-in request's `rental_status_id` (its `status_id`). */
+/** `walkInTenantStatusEnums`: a request's `rental_status_id` (its `status_id`). */
 export const WALK_IN_STATUS = {
   PENDING: 1,
   ACCEPTED: 2,
@@ -53,7 +42,14 @@ export const WALK_IN_STATUS = {
 
 export const WALK_IN_STATUS_IDS = Object.values(WALK_IN_STATUS);
 
-/** `walkInTenantSourceEnums`: who sent a walk-in request. */
+/**
+ * The Face ID review queue, and Rental Requests' "Needs review": the accepted requests
+ * (`rental_status=2`, the user's instruction of 2026-12-28). Staff check each person's photos,
+ * enroll them at the gates by hand and mark them verified (`POST .../photo-verification`).
+ */
+export const FACE_ID_REVIEW_STATUS = WALK_IN_STATUS.ACCEPTED;
+
+/** `walkInTenantSourceEnums`: who sent a request. */
 export const WALK_IN_SOURCE = {
   BROKER: 1,
   TENANT: 2,
@@ -73,20 +69,15 @@ export const ID_TYPE = {
 
 export type IdTypeId = (typeof ID_TYPE)[keyof typeof ID_TYPE];
 
-/** What the API lets staff do to a reservation in each status (rentals.service.ts). */
-export function reservationActions(statusId: number | null) {
-  const pending = statusId === RENTAL_STATUS.FEES_COLLECTION_PENDING;
-  const active = statusId === RENTAL_STATUS.ACTIVE;
-  return {
-    /** From the start date on; the API checks the date. */
-    checkIn: pending,
-    cancel: pending,
-    extend: pending || active,
-    /** From the end date on; the API checks the date. */
-    checkOut: active,
-    terminate: active,
-  };
-}
+/**
+ * How the community app labels a person's files (`description`, apps/community-api/src/rentals):
+ * a passport has its photo page as `ID front` and no back.
+ */
+export const REQUEST_FILE_LABEL = {
+  ID_FRONT: "ID front",
+  ID_BACK: "ID back",
+  FACE_PHOTO: "Face photo",
+} as const;
 
 /** Accept and reject both take pending and unit-reserved requests. */
 export function walkInActions(statusId: number | null) {
@@ -94,17 +85,10 @@ export function walkInActions(statusId: number | null) {
   return { accept: open, reject: open };
 }
 
-// ---- Shared pieces ----
+/** The most a rejection reason can hold (`RejectWalkInRequestDto`, `reject_reason` VARCHAR(255)). */
+export const REJECT_REASON_MAX_LENGTH = 255;
 
-const decimal = z
-  .union([z.number(), z.string()])
-  .nullable()
-  .optional()
-  .transform((value) => {
-    if (value === null || value === undefined || value === "") return null;
-    const number = typeof value === "number" ? value : Number(value);
-    return Number.isFinite(number) ? number : null;
-  });
+// ---- Shared pieces ----
 
 /** The API writes dates as `YYYY-MM-DD`, `""` or null when there is none. */
 const dateText = z
@@ -127,22 +111,63 @@ function toNamed(value: z.infer<typeof named>): Named | null {
   return value ? { id: value.id, name: value.name ?? null } : null;
 }
 
-export type RentalTenant = {
+/** A car as a request stores it (`cars` JSON: the app's `RentalCarDto`, the CRM's `CarDto`). */
+export type RentalVehicle = {
+  make: string | null;
+  model: string | null;
+  plateText: string | null;
+  plateNumber: string | null;
+};
+
+const textOrNumber = z
+  .union([z.string(), z.number()])
+  .nullable()
+  .optional()
+  .transform((value) => (value === null || value === undefined || value === "" ? null : String(value)));
+
+const carSchema = z.object({
+  make: textOrNumber,
+  model: textOrNumber,
+  plate_text: textOrNumber,
+  plate_number: textOrNumber,
+});
+
+const carsSchema = z
+  .array(carSchema)
+  .nullable()
+  .optional()
+  .transform((cars) => cars ?? []);
+
+function toVehicle(car: z.infer<typeof carSchema>): RentalVehicle {
+  return { make: car.make, model: car.model, plateText: car.plate_text, plateNumber: car.plate_number };
+}
+
+export type RentalPerson = {
+  /** The person's own request row: the request's id for the tenant, the relative's row otherwise. */
+  id: number;
   name: string;
   /** In the request's language. */
   idType: Named | null;
   idNumber: string;
   mobileNumber: string | null;
   email: string | null;
+  /** null for the tenant. */
+  relation: string | null;
+  vehicles: RentalVehicle[];
+  /** Whether staff marked the person's photos verified; null when the API doesn't say. */
+  photoVerified: boolean | null;
+  /** When, as the API's Cairo date-time (`YYYY-MM-DDTHH:mm…`); null when not verified. */
+  photoVerifiedAt: string | null;
 };
-
-export type RentalRelative = RentalTenant & { id: number; relation: string | null };
 
 export type RentalAttachment = {
   id: string;
+  /** The request row it belongs to (a person's), when the API says. */
+  requestId: number | null;
   fileName: string;
   /** A short-lived signed link (the API's MediaUrlInterceptor). */
   url: string;
+  /** What the file is, e.g. `ID front` or `Driver's license - Car: ABC 123`. */
   description: string | null;
   /** Whose document it is. */
   ownerName: string | null;
@@ -150,6 +175,7 @@ export type RentalAttachment = {
 
 const attachmentSchema = z.object({
   id: z.string(),
+  request_id: z.number().int().nullable().optional(),
   file_name: z.string(),
   file_path: z.string(),
   description: optionalText,
@@ -159,6 +185,7 @@ const attachmentSchema = z.object({
 function toAttachment(media: z.infer<typeof attachmentSchema>): RentalAttachment {
   return {
     id: media.id,
+    requestId: media.request_id ?? null,
     fileName: media.file_name,
     url: media.file_path,
     description: media.description || null,
@@ -173,310 +200,12 @@ const pageTotals = {
 
 export type Page<T> = { items: T[]; totalCount: number; totalPages: number };
 
-export type SearchField = "customer_name" | "unit_number" | "id_number" | "mobile_number";
+/** The fields a request search can match, one at a time (`SearchWalkInRentalRequestsDto`). */
+export type SearchField = "customer_name" | "unit_number" | "id_number" | "id";
 
-/** The fields a reservation search can match, one at a time (`SearchReservationsDto`). */
-export const RESERVATION_SEARCH_FIELDS: readonly SearchField[] = [
-  "customer_name",
-  "unit_number",
-  "id_number",
-  "mobile_number",
-];
+export const SEARCH_FIELDS: readonly SearchField[] = ["customer_name", "unit_number", "id_number", "id"];
 
-/** `SearchWalkInRentalRequestsDto` has no mobile number. */
-export const WALK_IN_SEARCH_FIELDS: readonly SearchField[] = ["customer_name", "unit_number", "id_number"];
-
-// ---- GET /rentals/reservations ----
-
-export type ReservationFilter = {
-  searchField: SearchField;
-  /** Tenant name and unit number match a part; ID and mobile numbers match exactly. */
-  search: string;
-  projectId: number | null;
-  statusId: number | null;
-};
-
-export type ReservationListItem = {
-  id: number;
-  unitNumber: string;
-  tenantName: string;
-  mobileNumber: string | null;
-  startDate: string | null;
-  endDate: string | null;
-  createdAt: string | null;
-  statusId: number | null;
-  /** In the request's language. */
-  statusName: string | null;
-  /** Where the reservation came from (CRM, Community App ...), in the request's language. */
-  sourceName: string | null;
-};
-
-const reservationListSchema = z.object({
-  ...pageTotals,
-  reservations: z.array(
-    z.object({
-      id: z.number().int(),
-      unit_number: z.string(),
-      created_at: dateText,
-      start_date: dateText,
-      end_date: dateText,
-      tenant_name: z.string(),
-      mobile_number: optionalText,
-      rental_status_id: z.number().int().nullable(),
-      rental_status_name: optionalText,
-      request_source_name: optionalText,
-    }),
-  ),
-});
-
-export function toReservationsPage(result: unknown): Page<ReservationListItem> {
-  const data = parse(reservationListSchema, result, "rentals/reservations");
-  return {
-    totalCount: data.total_count,
-    totalPages: data.total_pages,
-    items: data.reservations.map((reservation) => ({
-      id: reservation.id,
-      unitNumber: reservation.unit_number,
-      tenantName: reservation.tenant_name,
-      mobileNumber: reservation.mobile_number,
-      startDate: reservation.start_date,
-      endDate: reservation.end_date,
-      createdAt: reservation.created_at,
-      statusId: reservation.rental_status_id,
-      statusName: reservation.rental_status_name,
-      sourceName: reservation.request_source_name,
-    })),
-  };
-}
-
-export function reservationsQuery(filter: ReservationFilter): ApiQuery {
-  const search = filter.search.trim();
-  return {
-    ...(search && { [filter.searchField]: search }),
-    project_id: readProjectId(filter.projectId),
-    rental_status: filter.statusId ?? undefined,
-  };
-}
-
-export async function fetchReservations(
-  apiBaseUrl: string,
-  filter: ReservationFilter,
-  page: number,
-  limit: number,
-  locale: string,
-): Promise<Page<ReservationListItem>> {
-  const result = await apiGet(
-    apiBaseUrl,
-    "/rentals/reservations",
-    { ...reservationsQuery(filter), page, limit },
-    { locale },
-  );
-  return toReservationsPage(result);
-}
-
-/** The filtered reservations as an Excel sheet (`is_excel=1`), for `useApiDownload`. */
-export function reservationsSheetRequest(filter: ReservationFilter): DownloadRequest {
-  return {
-    path: "/rentals/reservations",
-    query: { ...reservationsQuery(filter), is_excel: 1 },
-    fallbackName: "reservations.xlsx",
-  };
-}
-
-// ---- GET /rentals/reservations/:id ----
-
-export type ReservationDetail = {
-  id: number;
-  unitNumber: string;
-  unitId: number;
-  projectId: number;
-  projectName: string | null;
-  startDate: string | null;
-  signDate: string | null;
-  endDate: string | null;
-  statusId: number | null;
-  statusName: string | null;
-  accessCardNumber: string | null;
-  notes: string | null;
-  totalTenantCount: number | null;
-  rentalCompanyName: string | null;
-  /** 1-5, given at check-out. */
-  tenantRating: number | null;
-  terminationReason: string | null;
-  penaltyAmount: number | null;
-  sourceName: string | null;
-  tenant: RentalTenant;
-  relatives: RentalRelative[];
-  attachments: RentalAttachment[];
-};
-
-const tenantFields = {
-  customer_name: z.string(),
-  id_number: z.string(),
-  mobile_number: optionalText,
-  email: optionalText,
-};
-
-const reservationDetailSchema = z.object({
-  reservation: z.object({
-    id: z.number().int(),
-    unit_number: z.string(),
-    unit_id: z.number().int(),
-    project_id: z.number().int(),
-    project_name: optionalText,
-    start_date: dateText,
-    sign_date: dateText,
-    end_date: dateText,
-    rental_status_id: z.number().int().nullable(),
-    rental_status_name: optionalText,
-    access_card_number: optionalText,
-    notes: optionalText,
-    total_tenant_count: z.number().int().nullable().optional(),
-    rental_company_name: optionalText,
-    tenant_rating: z.number().int().nullable().optional(),
-    termination_reason: optionalText,
-    penalty_amount: decimal,
-    from_app: named,
-  }),
-  tenant: z.object({ ...tenantFields, id_type: named }),
-  relatives: z.array(
-    z.object({ ...tenantFields, id: z.number().int(), relative_relation: optionalText }),
-  ),
-  media: z.array(attachmentSchema),
-});
-
-export function toReservationDetail(result: unknown): ReservationDetail {
-  const data = parse(reservationDetailSchema, result, "rentals/reservations/:id");
-  const { reservation, tenant } = data;
-  return {
-    id: reservation.id,
-    unitNumber: reservation.unit_number,
-    unitId: reservation.unit_id,
-    projectId: reservation.project_id,
-    projectName: reservation.project_name,
-    startDate: reservation.start_date,
-    signDate: reservation.sign_date,
-    endDate: reservation.end_date,
-    statusId: reservation.rental_status_id,
-    statusName: reservation.rental_status_name,
-    accessCardNumber: reservation.access_card_number,
-    notes: reservation.notes,
-    totalTenantCount: reservation.total_tenant_count ?? null,
-    rentalCompanyName: reservation.rental_company_name,
-    tenantRating: reservation.tenant_rating ?? null,
-    terminationReason: reservation.termination_reason,
-    penaltyAmount: reservation.penalty_amount,
-    sourceName: toNamed(reservation.from_app)?.name ?? null,
-    tenant: {
-      name: tenant.customer_name,
-      idType: toNamed(tenant.id_type),
-      idNumber: tenant.id_number,
-      mobileNumber: tenant.mobile_number,
-      email: tenant.email,
-    },
-    // The reservation answer gives relatives no id type.
-    relatives: data.relatives.map((relative) => ({
-      id: relative.id,
-      name: relative.customer_name,
-      idType: null,
-      idNumber: relative.id_number,
-      mobileNumber: relative.mobile_number,
-      email: relative.email,
-      relation: relative.relative_relation,
-    })),
-    attachments: data.media.map(toAttachment),
-  };
-}
-
-export async function fetchReservation(
-  apiBaseUrl: string,
-  id: number,
-  locale: string,
-): Promise<ReservationDetail> {
-  const result = await apiGet(apiBaseUrl, `/rentals/reservations/${id}`, { project_id: ALL_PROJECTS_ID }, { locale });
-  return toReservationDetail(result);
-}
-
-// ---- Reservation actions (POST /rentals/reservations/:id/...) ----
-
-export type CheckOutInput = { tenantRating: number; penaltyAmount: number | null };
-export type TerminateInput = { reason: string; penaltyAmount: number | null };
-
-/** `CheckOutDto`: `tenant_rating` 1-5, `penalty_amount` optional. */
-export function checkOutBody({ tenantRating, penaltyAmount }: CheckOutInput) {
-  return { tenant_rating: tenantRating, ...(penaltyAmount !== null && { penalty_amount: penaltyAmount }) };
-}
-
-/** `TerminateRentDto`: `termination_reason`, `penalty_amount` optional. */
-export function terminateBody({ reason, penaltyAmount }: TerminateInput) {
-  return {
-    termination_reason: reason.trim(),
-    ...(penaltyAmount !== null && { penalty_amount: penaltyAmount }),
-  };
-}
-
-// Each action names the reservation's own project, which the API finds it in (the Super Admin
-// must name it; `ProjectIdBodyDto` and the action DTOs take `project_id`).
-
-/**
- * A reservation's project, for its actions: the list's when it shows one project, otherwise
- * from its detail (the list's rows don't say).
- */
-export async function reservationProjectId(
-  apiBaseUrl: string,
-  id: number,
-  listProjectId: number | null,
-  locale: string,
-): Promise<number> {
-  if (listProjectId !== null) return listProjectId;
-  return (await fetchReservation(apiBaseUrl, id, locale)).projectId;
-}
-
-export async function checkInReservation(apiBaseUrl: string, id: number, projectId: number, locale: string) {
-  await apiPost(apiBaseUrl, `/rentals/reservations/${id}/check-in`, { project_id: projectId }, { locale });
-}
-
-export async function checkOutReservation(
-  apiBaseUrl: string,
-  id: number,
-  projectId: number,
-  input: CheckOutInput,
-  locale: string,
-) {
-  await apiPost(apiBaseUrl, `/rentals/reservations/${id}/check-out`, { project_id: projectId, ...checkOutBody(input) }, { locale });
-}
-
-/** `ExtendRentDto`: a later `new_end_date` (`YYYY-MM-DD`). */
-export async function extendReservation(
-  apiBaseUrl: string,
-  id: number,
-  projectId: number,
-  newEndDate: string,
-  locale: string,
-) {
-  await apiPost(
-    apiBaseUrl,
-    `/rentals/reservations/${id}/extend`,
-    { project_id: projectId, new_end_date: newEndDate },
-    { locale },
-  );
-}
-
-export async function cancelReservation(apiBaseUrl: string, id: number, projectId: number, locale: string) {
-  await apiPost(apiBaseUrl, `/rentals/reservations/${id}/cancel`, { project_id: projectId }, { locale });
-}
-
-export async function terminateReservation(
-  apiBaseUrl: string,
-  id: number,
-  projectId: number,
-  input: TerminateInput,
-  locale: string,
-) {
-  await apiPost(apiBaseUrl, `/rentals/reservations/${id}/terminate`, { project_id: projectId, ...terminateBody(input) }, { locale });
-}
-
-// ---- GET /rentals/units (the units a new rental can take) ----
+// ---- GET /rentals/units ----
 
 export type RentableUnitOwner = {
   id: number;
@@ -589,7 +318,31 @@ export async function fetchRentableUnits(
   return toRentableUnitsPage(result);
 }
 
-// ---- POST /rentals/tenants (a new reservation) ----
+// ---- POST /rentals/tenants (a unit rented out by staff) ----
+
+export type NewRentalPerson = {
+  name: string;
+  idType: IdTypeId;
+  idNumber: string;
+  /** Empty: none. */
+  mobileNumber: string;
+  /** The person's ID or passport photos. */
+  files: readonly File[];
+};
+
+export type NewRentalRelative = NewRentalPerson & {
+  /** Empty: none. */
+  relation: string;
+};
+
+export type NewRentalVehicle = {
+  make: string;
+  model: string;
+  /** Sent without spaces, as `customer_cars.plate_text` holds 5 characters. */
+  plateText: string;
+  plateNumber: number;
+  files: readonly File[];
+};
 
 export type NewRentalInput = {
   projectId: number;
@@ -597,20 +350,19 @@ export type NewRentalInput = {
   unitNumber: string;
   /** The unit's rental company; the API requires one. */
   rentalCompanyId: number;
-  customerName: string;
-  idType: IdTypeId;
-  idNumber: string;
-  /** Empty: none. */
-  mobileNumber: string;
   startDate: string;
   endDate: string;
-  /** Sent as `tenant_files`, the main tenant's documents. */
-  files: readonly File[];
+  tenant: NewRentalPerson;
+  relatives: readonly NewRentalRelative[];
+  /** The tenant's cars. */
+  vehicles: readonly NewRentalVehicle[];
 };
 
 /**
- * The multipart body `CreateRentalTenantDto` accepts (AnyFilesInterceptor). One tenant and no
- * relatives, so `total_tenant_count` is 1 (the API checks it against the relatives).
+ * The multipart body `CreateRentalTenantDto` accepts (AnyFilesInterceptor). `relatives` and `cars`
+ * go as JSON, which the DTO parses; `total_tenant_count` is the tenant plus the relatives, as the
+ * API checks. Files are named the way `createRentalTenant` reads them: `tenant_files`,
+ * `relative_<i>_files` and `tenant_car_<i>_files`.
  */
 export function buildNewRentalForm(input: NewRentalInput): FormData {
   const form = new FormData();
@@ -618,15 +370,54 @@ export function buildNewRentalForm(input: NewRentalInput): FormData {
   form.append("unit_id", String(input.unitId));
   form.append("unit_number", input.unitNumber);
   form.append("rental_company_id", String(input.rentalCompanyId));
-  form.append("customer_name", input.customerName.trim());
-  form.append("id_type", String(input.idType));
-  form.append("id_number", input.idNumber.trim());
-  const mobile = input.mobileNumber.trim();
+  form.append("customer_name", input.tenant.name.trim());
+  form.append("id_type", String(input.tenant.idType));
+  form.append("id_number", input.tenant.idNumber.trim());
+  const mobile = input.tenant.mobileNumber.trim();
   if (mobile) form.append("mobile_number", mobile);
   form.append("start_date", input.startDate);
   form.append("end_date", input.endDate);
-  form.append("total_tenant_count", "1");
-  for (const file of input.files) form.append("tenant_files", file);
+  form.append("total_tenant_count", String(1 + input.relatives.length));
+
+  if (input.relatives.length > 0) {
+    form.append(
+      "relatives",
+      JSON.stringify(
+        input.relatives.map((relative) => {
+          const relativeMobile = relative.mobileNumber.trim();
+          const relation = relative.relation.trim();
+          return {
+            customer_name: relative.name.trim(),
+            id_type: relative.idType,
+            id_number: relative.idNumber.trim(),
+            ...(relativeMobile && { mobile_number: relativeMobile }),
+            ...(relation && { relative_relation: relation }),
+          };
+        }),
+      ),
+    );
+  }
+  if (input.vehicles.length > 0) {
+    form.append(
+      "cars",
+      JSON.stringify(
+        input.vehicles.map((vehicle) => ({
+          make: vehicle.make.trim(),
+          model: vehicle.model.trim(),
+          plate_text: vehicle.plateText.replace(/\s/g, ""),
+          plate_number: vehicle.plateNumber,
+        })),
+      ),
+    );
+  }
+
+  for (const file of input.tenant.files) form.append("tenant_files", file);
+  input.relatives.forEach((relative, index) => {
+    for (const file of relative.files) form.append(`relative_${index}_files`, file);
+  });
+  input.vehicles.forEach((vehicle, index) => {
+    for (const file of vehicle.files) form.append(`tenant_car_${index}_files`, file);
+  });
   return form;
 }
 
@@ -638,6 +429,7 @@ export async function createRental(apiBaseUrl: string, input: NewRentalInput, lo
 
 export type WalkInFilter = {
   searchField: SearchField;
+  /** Tenant name and unit number match a part, the request number exactly. */
   search: string;
   projectId: number | null;
   statusId: number | null;
@@ -659,7 +451,16 @@ export type WalkInListItem = {
   sourceId: number;
   sourceName: string | null;
   rejectReason: string | null;
+  /** Whether every person on the request has verified photos; null when the API doesn't say. */
+  allPhotosVerified: boolean | null;
 };
+
+/** The API's photo-verification flags (since `df91071`), read as unknown on an older API. */
+const optionalFlag = z
+  .boolean()
+  .nullable()
+  .optional()
+  .transform((value) => value ?? null);
 
 const walkInListSchema = z.object({
   ...pageTotals,
@@ -679,6 +480,7 @@ const walkInListSchema = z.object({
       reject_reason: optionalText,
       source_id: z.number().int(),
       source_name: optionalText,
+      all_photos_verified: optionalFlag,
     }),
   ),
 });
@@ -703,16 +505,38 @@ export function toWalkInPage(result: unknown): Page<WalkInListItem> {
       sourceId: request.source_id,
       sourceName: request.source_name,
       rejectReason: request.reject_reason,
+      allPhotosVerified: request.all_photos_verified,
     })),
   };
 }
 
-export function walkInQuery(filter: WalkInFilter): ApiQuery {
+/** The largest request number the API's integer `id` takes. */
+const MAX_REQUEST_ID = 2_147_483_647;
+
+/** A request number as typed, or null when it isn't one (the DTO's `id` is an integer). */
+export function requestNumber(text: string): number | null {
+  const trimmed = text.trim();
+  if (!/^\d{1,10}$/.test(trimmed)) return null;
+  const id = Number(trimmed);
+  return id >= 1 && id <= MAX_REQUEST_ID ? id : null;
+}
+
+/**
+ * The list's query, or null when the search can match nothing: a request number search with
+ * something else typed, which the API would refuse (400).
+ */
+export function walkInQuery(filter: WalkInFilter): ApiQuery | null {
   const search = filter.search.trim();
-  // The DTO has no mobile number: sending one would be refused (400).
-  const searchable = WALK_IN_SEARCH_FIELDS.includes(filter.searchField);
+  let searchQuery: ApiQuery = {};
+  if (search && filter.searchField === "id") {
+    const id = requestNumber(search);
+    if (id === null) return null;
+    searchQuery = { id };
+  } else if (search && SEARCH_FIELDS.includes(filter.searchField)) {
+    searchQuery = { [filter.searchField]: search };
+  }
   return {
-    ...(search && searchable && { [filter.searchField]: search }),
+    ...searchQuery,
     project_id: readProjectId(filter.projectId),
     rental_status: filter.statusId ?? undefined,
     source: filter.sourceId ?? undefined,
@@ -726,12 +550,9 @@ export async function fetchWalkInRequests(
   limit: number,
   locale: string,
 ): Promise<Page<WalkInListItem>> {
-  const result = await apiGet(
-    apiBaseUrl,
-    "/rentals/walk-in-requests",
-    { ...walkInQuery(filter), page, limit },
-    { locale },
-  );
+  const query = walkInQuery(filter);
+  if (!query) return { items: [], totalCount: 0, totalPages: 0 };
+  const result = await apiGet(apiBaseUrl, "/rentals/walk-in-requests", { ...query, page, limit }, { locale });
   return toWalkInPage(result);
 }
 
@@ -753,9 +574,21 @@ export type WalkInDetail = {
   rentalCompanyName: string | null;
   sourceName: string | null;
   delegate: { name: string | null; nationalId: string | null; phoneNumber: string | null } | null;
-  tenant: RentalTenant;
-  relatives: RentalRelative[];
+  tenant: RentalPerson;
+  relatives: RentalPerson[];
   attachments: RentalAttachment[];
+};
+
+const personFields = {
+  id: z.number().int(),
+  customer_name: z.string(),
+  id_type: named,
+  id_number: z.string(),
+  mobile_number: optionalText,
+  email: optionalText,
+  cars: carsSchema,
+  is_photo_verified: optionalFlag,
+  photo_verified_at: optionalText,
 };
 
 const walkInDetailSchema = z.object({
@@ -779,16 +612,31 @@ const walkInDetailSchema = z.object({
       .nullable()
       .optional(),
   }),
-  tenant: z.object({ ...tenantFields, id_type: named }),
-  relatives: z.array(
-    z.object({ ...tenantFields, id: z.number().int(), id_type: named, relative_relation: optionalText }),
-  ),
+  tenant: z.object(personFields),
+  relatives: z.array(z.object({ ...personFields, relative_relation: optionalText })),
   media: z.array(attachmentSchema),
 });
 
+type PersonRow = z.infer<typeof walkInDetailSchema>["tenant"] & { relative_relation?: string | null };
+
+function toPerson(row: PersonRow): RentalPerson {
+  return {
+    id: row.id,
+    name: row.customer_name,
+    idType: toNamed(row.id_type),
+    idNumber: row.id_number,
+    mobileNumber: row.mobile_number,
+    email: row.email,
+    relation: row.relative_relation ?? null,
+    vehicles: row.cars.map(toVehicle),
+    photoVerified: row.is_photo_verified,
+    photoVerifiedAt: row.is_photo_verified ? row.photo_verified_at : null,
+  };
+}
+
 export function toWalkInDetail(result: unknown): WalkInDetail {
   const data = parse(walkInDetailSchema, result, "rentals/walk-in-requests/:id");
-  const { reservation, tenant } = data;
+  const { reservation } = data;
   return {
     id: reservation.id,
     unitNumber: reservation.unit_number,
@@ -811,38 +659,29 @@ export function toWalkInDetail(result: unknown): WalkInDetail {
           phoneNumber: reservation.delegate.phone_number,
         }
       : null,
-    tenant: {
-      name: tenant.customer_name,
-      idType: toNamed(tenant.id_type),
-      idNumber: tenant.id_number,
-      mobileNumber: tenant.mobile_number,
-      email: tenant.email,
-    },
-    relatives: data.relatives.map((relative) => ({
-      id: relative.id,
-      name: relative.customer_name,
-      idType: toNamed(relative.id_type),
-      idNumber: relative.id_number,
-      mobileNumber: relative.mobile_number,
-      email: relative.email,
-      relation: relative.relative_relation,
-    })),
+    tenant: toPerson(data.tenant),
+    relatives: data.relatives.map(toPerson),
     attachments: data.media.map(toAttachment),
   };
 }
 
+/**
+ * One request with its people and files. `projectId` is the request's own, or `ALL_PROJECTS_ID`
+ * (1), which reads it from any project.
+ */
 export async function fetchWalkInRequest(
   apiBaseUrl: string,
   id: number,
+  projectId: number,
   locale: string,
 ): Promise<WalkInDetail> {
-  const result = await apiGet(apiBaseUrl, `/rentals/walk-in-requests/${id}`, { project_id: ALL_PROJECTS_ID }, { locale });
+  const result = await apiGet(apiBaseUrl, `/rentals/walk-in-requests/${id}`, { project_id: projectId }, { locale });
   return toWalkInDetail(result);
 }
 
 // ---- POST /rentals/walk-in-requests/:id/accept | reject ----
 
-/** Accepting makes the request a reservation on its unit. `projectId` is the request's own. */
+/** Accepting books the unit for the request's people. `projectId` is the request's own. */
 export async function acceptWalkInRequest(apiBaseUrl: string, id: number, projectId: number, locale: string) {
   await apiPost(apiBaseUrl, `/rentals/walk-in-requests/${id}/accept`, { project_id: projectId }, { locale });
 }
@@ -859,6 +698,29 @@ export async function rejectWalkInRequest(
     apiBaseUrl,
     `/rentals/walk-in-requests/${id}/reject`,
     { project_id: projectId, reason: reason.trim() },
+    { locale },
+  );
+}
+
+// ---- POST /rentals/walk-in-requests/:id/photo-verification ----
+
+/**
+ * Marks one person's photos verified, or takes the mark back (`WalkInPhotoVerificationDto`).
+ * `personId` is the person's own request row (`RentalPerson.id`: the request's for the tenant, the
+ * relative's otherwise), and `projectId` the request's. The API takes only accepted requests
+ * (400 `WALKIN_REQUEST_NOT_ACCEPTED`).
+ */
+export async function setPhotoVerification(
+  apiBaseUrl: string,
+  personId: number,
+  projectId: number,
+  verified: boolean,
+  locale: string,
+) {
+  await apiPost(
+    apiBaseUrl,
+    `/rentals/walk-in-requests/${personId}/photo-verification`,
+    { is_verified: verified, project_id: projectId },
     { locale },
   );
 }

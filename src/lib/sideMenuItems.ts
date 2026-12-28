@@ -10,6 +10,8 @@ import {
   UnitAssignmentSubIcon,
   FamilyMembersSubIcon,
   RentalSubIcon,
+  RentalConfigSubIcon,
+  FaceIdSubIcon,
   OperationsIcon,
   ServiceReqSubIcon,
   ComplaintsSubIcon,
@@ -61,7 +63,10 @@ export const menuItems: MenuItem[] = [
       { key: "customers", href: "/master-data/customers", icon: CustomersSubIcon, badge: "customers" },
       { key: "unitAssignment", href: "/master-data/unit-assignment", icon: UnitAssignmentSubIcon },
       { key: "familyMembers", href: "/master-data/family-members", icon: FamilyMembersSubIcon },
-      { key: "rentalManagement", href: "/master-data/rental-management", icon: RentalSubIcon },
+      { key: "rentalRequests", href: "/master-data/rental-management", icon: RentalSubIcon },
+      { key: "rentalConfiguration", href: "/master-data/rental-management/configuration", icon: RentalConfigSubIcon },
+      // No count: the dashboard's metrics, which the badges read, have none for it.
+      { key: "faceIdReview", href: "/master-data/rental-management/face-id-review", icon: FaceIdSubIcon },
     ],
   },
   {
