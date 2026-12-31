@@ -24,6 +24,7 @@ import {
   PhoneDirSubIcon,
   GuidelinesSubIcon,
   NewsShopsSubIcon,
+  ActivitiesIcon,
   UsersIcon,
   UserSubIcon,
   RolesSubIcon,
@@ -94,6 +95,7 @@ export const menuItems: MenuItem[] = [
       { key: "guidelines", href: "/events-content/guidelines", icon: GuidelinesSubIcon },
     ],
   },
+  { key: "activities", href: "/activities", icon: ActivitiesIcon },
   {
     key: "usersPermissions",
     href: "#",

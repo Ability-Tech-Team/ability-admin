@@ -35,6 +35,7 @@
     "phoneDirectory": "Phone Directory",
     "guidelines": "Guidelines",
     "newsShops": "News & Shops",
+    "activities": "Activities",
     "usersPermissions": "Users & Permissions",
     "users": "Users",
     "rolesPermissions": "Roles & Permissions",
@@ -864,7 +865,9 @@
         "news": "Delete article?",
         "event": "Delete event?",
         "guideline": "Delete guideline?",
-        "contact": "Delete contact?"
+        "contact": "Delete contact?",
+        "activityCategory": "Delete category?",
+        "activityPlace": "Delete place?"
       },
       "body": "“{name}” will be deleted and won't show in the residents' app.",
       "irreversible": "This can't be undone from this screen.",
@@ -875,9 +878,162 @@
         "news": "Article deleted",
         "event": "Event deleted",
         "guideline": "Guideline deleted",
-        "contact": "Contact deleted"
+        "contact": "Contact deleted",
+        "activityCategory": "Category deleted",
+        "activityPlace": "Place deleted"
       }
     }
+  },
+  "Activities": {
+    "title": "Activities Configuration",
+    "subtitle": "Manage what appears in the mobile app's Internal and External tabs.",
+    "configuration": "Configuration",
+    "project": "Project",
+    "loadingProjects": "Loading projects…",
+    "tabs": {
+      "categories": "Categories",
+      "places": "Places",
+      "displayOrder": "Display Order"
+    },
+    "searchPlaceholder": "Search by name...",
+    "exactSearch": "Exact search",
+    "status": "Status",
+    "addCategory": "Add category",
+    "statuses": {
+      "active": "Active",
+      "hidden": "Hidden"
+    },
+    "columns": {
+      "image": "Image",
+      "nameEn": "Name (EN)",
+      "nameAr": "Name (AR)",
+      "places": "Places",
+      "status": "Status",
+      "actions": "Actions",
+      "logo": "Logo",
+      "name": "Name",
+      "category": "Category",
+      "placement": "Placement",
+      "callNumber": "Call number",
+      "openingStatus": "Opening status"
+    },
+    "edit": "Edit",
+    "hide": "Hide",
+    "show": "Show",
+    "delete": "Delete",
+    "empty": "No categories yet.",
+    "noMatches": "No categories match these filters.",
+    "notAvailableYet": "Not available yet",
+    "form": {
+      "editTitle": "Edit category",
+      "close": "Close",
+      "image": "Category image",
+      "chooseImage": "Choose a file to upload",
+      "replaceImage": "Choose another image",
+      "imageHint": "JPG / PNG / WebP · {max} MB",
+      "cancel": "Cancel",
+      "save": "Save changes",
+      "saving": "Saving…",
+      "added": "Category added.",
+      "saved": "Category saved.",
+      "selectProject": "Select a project",
+      "projectFixed": "A saved item stays in its project."
+    },
+    "errors": {
+      "required": "This field is required.",
+      "tooLong": "This is too long.",
+      "imageType": "Choose a JPG, PNG or WebP image.",
+      "imageTooLarge": "The image can be up to {max} MB.",
+      "placement": "Choose one.",
+      "callNumber": "Enter a valid phone number.",
+      "mapUrl": "Enter a full link, starting with https://.",
+      "hours": "Check the opening hours.",
+      "endDate": "The end date can't be before the start date."
+    },
+    "placements": {
+      "external": "External",
+      "internal": "Internal"
+    },
+    "places": {
+      "add": "Add place",
+      "empty": "No places yet.",
+      "noMatches": "No places match these filters.",
+      "hiddenNow": "Place hidden.",
+      "shownNow": "Place shown."
+    },
+    "placeForm": {
+      "editTitle": "Edit place",
+      "details": "1. Details",
+      "selectCategory": "Select a category",
+      "showUnder": "Show under",
+      "description": "Description",
+      "contact": "2. Contact & location",
+      "mapLink": "Map link",
+      "openMap": "Open map",
+      "notVisible": "Not visible in this tab with the current settings.",
+      "hours": {
+        "title": "3. Opening hours",
+        "hint": "Egypt time. A closing time earlier than the opening time means the next day.",
+        "copyFrom": "Copy from",
+        "copyToAll": "Copy to all days",
+        "opens": "Opens",
+        "closes": "Closes",
+        "closed": "Closed",
+        "bothTimes": "Enter both times, or mark the day as closed.",
+        "sameTimes": "The opening and closing times can't be the same."
+      },
+      "media": {
+        "title": "4. Offers & photos",
+        "offers": "Offers",
+        "addOffer": "Add offer",
+        "photos": "Photos",
+        "addPhoto": "Add photo",
+        "photo": "Photo {number}",
+        "removePhoto": "Remove photo {number}",
+        "photoHint": "JPG, PNG or WebP, up to {max} MB each.",
+        "full": "At most {max} photos.",
+        "refused": {
+          "imageType": "{name}: choose a JPG, PNG or WebP image.",
+          "imageTooLarge": "{name}: a photo can be up to {max} MB.",
+          "tooMany": "{name}: not added, at most {max} photos."
+        },
+        "offer": "Offer {number}",
+        "offersFull": "At most {max} offers.",
+        "offerImage": "Image",
+        "titleEn": "Title (EN)",
+        "titleAr": "Title (AR)",
+        "startDate": "Start date",
+        "endDate": "End date",
+        "remove": "Remove",
+        "removeOffer": "Remove offer {number}",
+        "savedOffersHint": "Saved offers keep their order and image; new offers are added after them."
+      },
+      "added": "Place added.",
+      "checkFields": "Check the highlighted fields.",
+      "noCategories": "Add a category first.",
+      "saved": "Place saved."
+    },
+    "order": {
+      "hint": "Drag items or use the move buttons. Hidden items retain their position.",
+      "categories": "Category order",
+      "placesIn": "Order places in category",
+      "noPlaces": "This category has no places in this tab.",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "moveUpItem": "Move up: {name}",
+      "moveDownItem": "Move down: {name}",
+      "moved": "{name} is now {position} of {total}.",
+      "save": "Save order",
+      "chooseProject": "Choose a project in the top bar to arrange its display order.",
+      "saved": "Display order saved.",
+      "noCategories": "No categories have places in this tab."
+    },
+    "preview": "Mobile preview",
+    "loading": "Loading…",
+    "hiddenNow": "Category hidden.",
+    "shownNow": "Category shown.",
+    "allProjects": "All projects",
+    "deleteHasPlaces": "Delete or move its places first."
   },
   "UsersPermissions": {
     "title": "Users & Permissions",
@@ -1667,7 +1823,8 @@
       "date": "Date",
       "dropdown": "Dropdown",
       "single_choice": "Single choice",
-      "attachment": "Attachment"
+      "attachment": "Attachment",
+      "mixed": "Mixed"
     },
     "faceId": {
       "title": "Require Face ID",

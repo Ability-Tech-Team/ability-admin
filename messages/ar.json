@@ -35,6 +35,7 @@
     "phoneDirectory": "دليل الهاتف",
     "guidelines": "الإرشادات",
     "newsShops": "الأخبار والمتاجر",
+    "activities": "الأنشطة",
     "usersPermissions": "المستخدمون والصلاحيات",
     "users": "المستخدمون",
     "rolesPermissions": "الأدوار والصلاحيات",
@@ -864,7 +865,9 @@
         "news": "حذف المقال؟",
         "event": "حذف الفعالية؟",
         "guideline": "حذف الإرشاد؟",
-        "contact": "حذف جهة الاتصال؟"
+        "contact": "حذف جهة الاتصال؟",
+        "activityCategory": "حذف الفئة؟",
+        "activityPlace": "حذف المكان؟"
       },
       "body": "سيتم حذف «{name}» ولن يظهر في تطبيق السكان.",
       "irreversible": "لا يمكن التراجع عن هذا من هذه الشاشة.",
@@ -875,9 +878,162 @@
         "news": "تم حذف المقال",
         "event": "تم حذف الفعالية",
         "guideline": "تم حذف الإرشاد",
-        "contact": "تم حذف جهة الاتصال"
+        "contact": "تم حذف جهة الاتصال",
+        "activityCategory": "تم حذف الفئة",
+        "activityPlace": "تم حذف المكان"
       }
     }
+  },
+  "Activities": {
+    "title": "إعدادات الأنشطة",
+    "subtitle": "إدارة ما يظهر في تبويبي الداخلي والخارجي في تطبيق الهاتف.",
+    "configuration": "الإعدادات",
+    "project": "المشروع",
+    "loadingProjects": "جارٍ تحميل المشاريع…",
+    "tabs": {
+      "categories": "الفئات",
+      "places": "الأماكن",
+      "displayOrder": "ترتيب العرض"
+    },
+    "searchPlaceholder": "ابحث بالاسم...",
+    "exactSearch": "بحث مطابق",
+    "status": "الحالة",
+    "addCategory": "إضافة فئة",
+    "statuses": {
+      "active": "نشطة",
+      "hidden": "مخفية"
+    },
+    "columns": {
+      "image": "الصورة",
+      "nameEn": "الاسم (بالإنجليزية)",
+      "nameAr": "الاسم (بالعربية)",
+      "places": "الأماكن",
+      "status": "الحالة",
+      "actions": "الإجراءات",
+      "logo": "الشعار",
+      "name": "الاسم",
+      "category": "الفئة",
+      "placement": "مكان الظهور",
+      "callNumber": "رقم الاتصال",
+      "openingStatus": "حالة الفتح"
+    },
+    "edit": "تعديل",
+    "hide": "إخفاء",
+    "show": "إظهار",
+    "delete": "حذف",
+    "empty": "لا توجد فئات بعد.",
+    "noMatches": "لا توجد فئات تطابق عوامل التصفية.",
+    "notAvailableYet": "غير متاح بعد",
+    "form": {
+      "editTitle": "تعديل الفئة",
+      "close": "إغلاق",
+      "image": "صورة الفئة",
+      "chooseImage": "اختر ملفًا لرفعه",
+      "replaceImage": "اختر صورة أخرى",
+      "imageHint": "JPG / PNG / WebP · {max} ميجابايت",
+      "cancel": "إلغاء",
+      "save": "حفظ التغييرات",
+      "saving": "جارٍ الحفظ…",
+      "added": "تمت إضافة الفئة.",
+      "saved": "تم حفظ الفئة.",
+      "selectProject": "اختر مشروعًا",
+      "projectFixed": "يبقى العنصر المحفوظ في مشروعه."
+    },
+    "errors": {
+      "required": "هذا الحقل مطلوب.",
+      "tooLong": "النص طويل جدًا.",
+      "imageType": "اختر صورة بصيغة JPG أو PNG أو WebP.",
+      "imageTooLarge": "الحد الأقصى لحجم الصورة {max} ميجابايت.",
+      "placement": "اختر واحدًا.",
+      "callNumber": "أدخل رقم هاتف صحيحًا.",
+      "mapUrl": "أدخل رابطًا كاملًا يبدأ بـ https://.",
+      "hours": "راجع ساعات العمل.",
+      "endDate": "لا يمكن أن يكون تاريخ النهاية قبل تاريخ البداية."
+    },
+    "placements": {
+      "external": "خارجي",
+      "internal": "داخلي"
+    },
+    "places": {
+      "add": "إضافة مكان",
+      "empty": "لا توجد أماكن بعد.",
+      "noMatches": "لا توجد أماكن تطابق عوامل التصفية.",
+      "hiddenNow": "تم إخفاء المكان.",
+      "shownNow": "تم إظهار المكان."
+    },
+    "placeForm": {
+      "editTitle": "تعديل المكان",
+      "details": "1. التفاصيل",
+      "selectCategory": "اختر فئة",
+      "showUnder": "يظهر ضمن",
+      "description": "الوصف",
+      "contact": "2. التواصل والموقع",
+      "mapLink": "رابط الخريطة",
+      "openMap": "فتح الخريطة",
+      "notVisible": "غير ظاهر في هذا التبويب بالإعدادات الحالية.",
+      "hours": {
+        "title": "3. ساعات العمل",
+        "hint": "بتوقيت مصر. إذا كان وقت الإغلاق قبل وقت الفتح فهو في اليوم التالي.",
+        "copyFrom": "نسخ من",
+        "copyToAll": "نسخ إلى كل الأيام",
+        "opens": "يفتح",
+        "closes": "يغلق",
+        "closed": "مغلق",
+        "bothTimes": "أدخل الوقتين، أو حدد اليوم كمغلق.",
+        "sameTimes": "لا يمكن أن يتطابق وقتا الفتح والإغلاق."
+      },
+      "media": {
+        "title": "4. العروض والصور",
+        "offers": "العروض",
+        "addOffer": "إضافة عرض",
+        "photos": "الصور",
+        "addPhoto": "إضافة صورة",
+        "photo": "الصورة {number}",
+        "removePhoto": "إزالة الصورة {number}",
+        "photoHint": "JPG أو PNG أو WebP، بحد أقصى {max} ميجابايت للصورة.",
+        "full": "بحد أقصى {max} صورة.",
+        "refused": {
+          "imageType": "{name}: اختر صورة بصيغة JPG أو PNG أو WebP.",
+          "imageTooLarge": "{name}: الحد الأقصى لحجم الصورة {max} ميجابايت.",
+          "tooMany": "{name}: لم تتم إضافتها، الحد الأقصى {max} صورة."
+        },
+        "offer": "العرض {number}",
+        "offersFull": "بحد أقصى {max} عروض.",
+        "offerImage": "الصورة",
+        "titleEn": "العنوان (بالإنجليزية)",
+        "titleAr": "العنوان (بالعربية)",
+        "startDate": "تاريخ البداية",
+        "endDate": "تاريخ النهاية",
+        "remove": "إزالة",
+        "removeOffer": "إزالة العرض {number}",
+        "savedOffersHint": "تحتفظ العروض المحفوظة بترتيبها وصورتها، وتُضاف العروض الجديدة بعدها."
+      },
+      "added": "تمت إضافة المكان.",
+      "checkFields": "راجع الحقول المميزة.",
+      "noCategories": "أضف فئة أولًا.",
+      "saved": "تم حفظ المكان."
+    },
+    "order": {
+      "hint": "اسحب العناصر أو استخدم زرّي النقل. تحتفظ العناصر المخفية بموضعها.",
+      "categories": "ترتيب الفئات",
+      "placesIn": "ترتيب الأماكن في الفئة",
+      "noPlaces": "لا توجد أماكن لهذه الفئة في هذا التبويب.",
+      "moveUp": "نقل لأعلى",
+      "moveDown": "نقل لأسفل",
+      "moveUpItem": "نقل لأعلى: {name}",
+      "moveDownItem": "نقل لأسفل: {name}",
+      "moved": "{name} الآن في الموضع {position} من {total}.",
+      "save": "حفظ الترتيب",
+      "chooseProject": "اختر مشروعًا من الشريط العلوي لترتيب عرضه.",
+      "saved": "تم حفظ ترتيب العرض.",
+      "noCategories": "لا توجد فئات بها أماكن في هذا التبويب."
+    },
+    "preview": "معاينة الهاتف",
+    "loading": "جارٍ التحميل…",
+    "hiddenNow": "تم إخفاء الفئة.",
+    "shownNow": "تم إظهار الفئة.",
+    "allProjects": "جميع المشاريع",
+    "deleteHasPlaces": "احذف أماكنها أو انقلها أولًا."
   },
   "UsersPermissions": {
     "title": "المستخدمون والصلاحيات",
@@ -1667,7 +1823,8 @@
       "date": "تاريخ",
       "dropdown": "قائمة منسدلة",
       "single_choice": "اختيار واحد",
-      "attachment": "مرفق"
+      "attachment": "مرفق",
+      "mixed": "مركّب"
     },
     "faceId": {
       "title": "طلب التحقق ببصمة الوجه",

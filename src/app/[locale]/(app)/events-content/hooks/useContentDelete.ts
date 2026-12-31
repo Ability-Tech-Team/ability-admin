@@ -15,7 +15,7 @@ type Options = {
   onDeleted: () => void;
 };
 
-/** Deleting a news article, event, guideline or phone contact: the confirmation, then the API call. */
+/** Deleting a news article, event, guideline, phone contact, activity category or place: the confirmation, then the API call. */
 export function useContentDelete({ apiBaseUrl, portalBaseUrl, remove, onDeleted }: Options) {
   const [target, setTarget] = useState<DeleteTarget | null>(null);
   const { run, reset, pending, failure } = useApiMutation({ apiBaseUrl, portalBaseUrl });

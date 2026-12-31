@@ -39,6 +39,7 @@ const PHONE_TEXT: Record<
       dropdown: "Choose",
       single_choice: "Choose one",
       attachment: "Choose file",
+      mixed: "+ Add",
     },
   },
   ar: {
@@ -56,6 +57,7 @@ const PHONE_TEXT: Record<
       dropdown: "اختر",
       single_choice: "اختر واحدًا",
       attachment: "إرفاق ملف",
+      mixed: "+ إضافة",
     },
   },
 };

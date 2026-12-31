@@ -65,7 +65,11 @@ the workspace instead of assuming it exists.
   and Face ID, `GET`/`PUT /admin/rentals/settings`, on the backend's `dev`),
   and Face ID Review (the accepted requests, `rental_status=2`, with each
   one's photos; each person's photos are approved or rejected with
-  `POST /admin/rentals/walk-in-requests/:id/photo-verification`). Reservations were dropped by the user's choice. Screens
+  `POST /admin/rentals/walk-in-requests/:id/photo-verification`). Reservations were dropped by the user's choice. Since
+  2026-12-31 Activities (`/activities`, from Sara's `issue-7/activities`)
+  has its categories, places (hours, offers, photos) and display order
+  through `/admin/content/activity-categories` and `/activity-places`, with
+  their order routes. Screens
   with no admin routes at all still show sample data: Roles & Permissions,
   Audit Log and Notification Templates (`src/services/*.ts` marked
   `TODO: replace with real API call`).

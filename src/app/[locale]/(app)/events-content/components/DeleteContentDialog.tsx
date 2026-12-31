@@ -7,13 +7,13 @@ import ApiFailureNotice from "@/src/components/ApiFailureNotice";
 import type { ContentDelete } from "../hooks/useContentDelete";
 
 type Props = {
-  kind: "news" | "event" | "guideline" | "contact";
+  kind: "news" | "event" | "guideline" | "contact" | "activityCategory" | "activityPlace";
   deletion: ContentDelete;
 };
 
 /**
- * Confirms deleting a news article, event, guideline or phone contact, over its edit form; styled
- * as Delete Customer. Shown while `deletion.target` is set.
+ * Confirms deleting a news article, event, guideline or phone contact, over its edit form, or
+ * an activity category or place; styled as Delete Customer. Shown while `deletion.target` is set.
  */
 export default function DeleteContentDialog({ kind, deletion }: Props) {
   const t = useTranslations("EventsContent.deleteDialog");

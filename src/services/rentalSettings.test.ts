@@ -40,13 +40,14 @@ const keys = (settings: RentalSettings) => settings.fields.map((field) => field.
 const field = (settings: RentalSettings, key: string) => settings.fields.find((candidate) => candidate.key === key)!;
 
 describe("toRentalSettings", () => {
-  it("shows what the app asks without saved settings: every standard field, required, no Face ID", () => {
+  it("shows what the app asks without saved settings: every standard field, required but the cars, no Face ID", () => {
     const settings = toRentalSettings(null);
     expect(settings).toEqual(defaultRentalSettings());
     expect(settings.saved).toBe(false);
     expect(settings.faceIdEnabled).toBe(false);
     expect(keys(settings)).toEqual(STANDARD_RENTAL_FIELDS.map((standard) => standard.key));
-    expect(settings.fields.every((standard) => standard.isEnabled && standard.isRequired)).toBe(true);
+    expect(settings.fields.every((standard) => standard.isEnabled)).toBe(true);
+    expect(settings.fields.filter((standard) => !standard.isRequired).map((standard) => standard.key)).toEqual(["cars"]);
   });
 
   it("keeps the saved order, then adds the standard fields the row lacks", () => {
@@ -57,6 +58,7 @@ describe("toRentalSettings", () => {
     expect(keys(settings)).toHaveLength(STANDARD_RENTAL_FIELDS.length);
     // The app doesn't ask for a field the saved form lacks, so it comes back off...
     expect(field(settings, "nationality").isEnabled).toBe(false);
+    expect(field(settings, "cars")).toMatchObject({ type: "mixed", isEnabled: false });
     // ...except the locked ones and the ID photos, which the app still asks for.
     expect(field(settings, "start_date").isEnabled).toBe(true);
     expect(field(settings, "attachments").isEnabled).toBe(true);
@@ -84,6 +86,18 @@ describe("toRentalSettings", () => {
       ["phone", 1],
       ["name", 2],
     ]);
+  });
+
+  // The backend's standard `cars` field (ability-crm-api 19dbf10) has the type `mixed`.
+  it("reads a saved cars field of the mixed type and sends it back as it came", () => {
+    const cars = { key: "cars", en_label: "Cars", ar_label: "السيارات", type: "mixed", is_required: false, is_enabled: true, can_disable: true };
+    const settings = toRentalSettings({
+      ...savedRow,
+      fields: savedRow.fields.map((saved, index) => ({ ...saved, order: index + 2 })).concat({ ...cars, order: 1 }),
+    });
+    expect(keys(settings)[0]).toBe("cars");
+    expect(field(settings, "cars")).toEqual({ key: "cars", enLabel: "Cars", arLabel: "السيارات", type: "mixed", isRequired: false, isEnabled: true });
+    expect(rentalSettingsBody(2, settings).fields[0]).toEqual({ ...cars, order: 1 });
   });
 
   it("rejects an answer that isn't a settings row", () => {

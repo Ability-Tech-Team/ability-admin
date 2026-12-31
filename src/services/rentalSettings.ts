@@ -24,8 +24,11 @@ export class RentalSettingsAnswerError extends Error {
   }
 }
 
-/** `rentalFieldTypeEnums` (libs/core/src/common/enums/shared.enum.ts). */
-export const RENTAL_FIELD_TYPES = ["text", "number", "date", "dropdown", "single_choice", "attachment"] as const;
+/**
+ * `rentalFieldTypeEnums` (libs/core/src/common/enums/shared.enum.ts). `mixed` is a group of fields
+ * the app asks for together: the tenant's cars, each with its make, model and plate.
+ */
+export const RENTAL_FIELD_TYPES = ["text", "number", "date", "dropdown", "single_choice", "attachment", "mixed"] as const;
 export type RentalFieldType = (typeof RENTAL_FIELD_TYPES)[number];
 
 export type RentalField = {
@@ -48,7 +51,8 @@ export type RentalSettings = {
 
 /**
  * The standard fields (`STANDARD_RENTAL_FIELDS`) with their fixed types, in the design's order and
- * with its labels. The app shows the saved labels.
+ * with its labels. The app shows the saved labels. The cars are optional in the app's request
+ * (`CreateRentalRequestDto.cars`), so they start not required.
  */
 export const STANDARD_RENTAL_FIELDS: readonly RentalField[] = [
   { key: "name", enLabel: "Full name", arLabel: "الاسم الكامل", type: "text", isRequired: true, isEnabled: true },
@@ -59,6 +63,7 @@ export const STANDARD_RENTAL_FIELDS: readonly RentalField[] = [
   { key: "start_date", enLabel: "Rental from", arLabel: "الإيجار من", type: "date", isRequired: true, isEnabled: true },
   { key: "end_date", enLabel: "Rental to", arLabel: "الإيجار إلى", type: "date", isRequired: true, isEnabled: true },
   { key: "attachments", enLabel: "Tenant identity attachments", arLabel: "مرفقات هوية المستأجر", type: "attachment", isRequired: true, isEnabled: true },
+  { key: "cars", enLabel: "Vehicle information", arLabel: "بيانات المركبة", type: "mixed", isRequired: false, isEnabled: true },
 ];
 
 /** The ID photos field. Face ID matches the face photo with these, so it needs them asked for and required. */
@@ -106,7 +111,10 @@ const settingsSchema = z
   })
   .nullable();
 
-/** What the app does without saved settings (`rentalForm`): every standard field, required; no Face ID. */
+/**
+ * What the app does without saved settings (`rentalForm`): every standard field, required except
+ * the optional cars; no Face ID.
+ */
 export function defaultRentalSettings(): RentalSettings {
   return { faceIdEnabled: false, fields: STANDARD_RENTAL_FIELDS.map((field) => ({ ...field })), saved: false };
 }
